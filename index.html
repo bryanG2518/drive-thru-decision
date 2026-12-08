@@ -1,0 +1,3347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Drive-Thru Decision</title>
+<meta name="claude:search" content="A pixel-art arcade strategy game for an MBA class. You play the new Head of Store Strategy at a fictional coffee chain and decide whether to keep building seated cafes or test cheaper drive-thru-only stores. You gather evidence in a top-down cafe, serve a drive-thru rush, stress-test payback with sliders, build a pilot and face a board vote with three endings. Retro 16-bit look with chiptune sound, similar to a business-school case study turned into an arcade game.">
+<meta name="description" content="A pixel-art strategy game: seated cafes only, or cheaper drive-thru-only stores too?">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: arcade cabinet. A HUD strip on top, a 16:9 pixel stage below, HTML overlays for text. Single dark look by design. */
+:root{
+  --ever:#1E3A31; --dark:#111716; --cream:#F4F3EF; --amber:#D39A4E; --sage:#4F7F6C; --brown:#4A2F23;
+  --bad:#C8573E; --ink:#111716; --deep:#0b100f;
+  --pix:'Press Start 2P', 'Courier New', monospace;
+  --body:'VT323', 'Courier New', monospace;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--dark);color:var(--cream);overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{font-family:var(--pix);font-size:12px}
+button{font-family:var(--pix)}
+#app{display:flex;flex-direction:column;height:100%}
+
+/* ---------- HUD ---------- */
+#hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px 16px;align-items:center;
+  padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));
+  background:var(--dark);border-bottom:4px solid var(--ever);position:relative;z-index:60}
+.meter{min-width:0}
+.meter .lbl{display:flex;justify-content:space-between;gap:8px;font-size:9px;letter-spacing:1px;color:var(--amber);white-space:nowrap}
+.meter .lbl .v{color:var(--cream)}
+.bar{height:12px;margin-top:6px;background:var(--deep);border:2px solid var(--sage);position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:50%;background:var(--sage);transition:width .5s steps(10)}
+#mBrand .bar{border-color:var(--amber)} #mBrand .bar i{background:var(--amber)}
+#mRisk .bar{border-color:var(--bad)} #mRisk .bar i{background:var(--bad)}
+.capv{font-size:15px;margin-top:5px;color:var(--cream);font-variant-numeric:tabular-nums}
+.meter.flash{animation:mflash .7s steps(2) 2}
+@keyframes mflash{50%{filter:brightness(1.8)}}
+.ctrls{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ib{font-size:9px;background:var(--ever);color:var(--cream);border:2px solid var(--sage);padding:8px 9px;cursor:pointer;min-height:34px;line-height:1}
+.ib:hover,.ib:focus-visible{background:var(--sage);outline:2px solid var(--amber);outline-offset:1px}
+.ib[disabled]{opacity:.35;cursor:default}
+.ib[aria-pressed="false"]{opacity:.6}
+@media (max-width:760px){
+  #hud{grid-template-columns:1fr 1fr;gap:6px 12px;padding-top:6px;padding-bottom:6px}
+  .ctrls{grid-column:1/-1}
+  .meter .lbl{font-size:8px}
+  .capv{font-size:12px}
+}
+
+/* ---------- Stage ---------- */
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--deep);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+#cv{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width:320px;height:180px}
+#crt{pointer-events:none;position:absolute;inset:0;z-index:80;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,.16) 0 2px,transparent 2px 4px);
+  box-shadow:inset 0 0 140px rgba(0,0,0,.55)}
+body.nocrt #crt{display:none}
+#fade{position:absolute;inset:0;background:var(--dark);opacity:0;pointer-events:none;transition:opacity .32s steps(6);z-index:70}
+#fade.on{opacity:1}
+#lvl{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:10px;z-index:5;font-size:9px;color:var(--cream);background:rgba(17,23,22,.82);border:2px solid var(--sage);padding:6px 8px;max-width:60%}
+#lvl:empty{display:none}
+
+/* ---------- Buttons & text ---------- */
+.btn{font-size:12px;line-height:1.55;background:var(--ever);color:var(--cream);border:3px solid var(--cream);box-shadow:4px 4px 0 #000;padding:12px 16px;cursor:pointer;text-align:left}
+.btn:hover,.btn:focus-visible{background:var(--sage);outline:3px solid var(--amber);outline-offset:2px}
+.btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
+.btn.primary{background:var(--amber);color:var(--ink);border-color:var(--ink);box-shadow:4px 4px 0 #000,0 0 0 3px var(--cream)}
+.btn.primary:hover,.btn.primary:focus-visible{background:#e8b46c}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+.choices{display:grid;gap:12px;margin-top:16px}
+.btn.choice{display:flex;gap:14px;align-items:center;font-size:13px;width:100%}
+.btn.choice .tag{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;background:var(--cream);color:var(--ink);font-size:13px}
+.kick{font-size:10px;letter-spacing:2px;color:var(--amber);margin-bottom:10px}
+#panel h2{font-size:clamp(14px,1.9vw,22px);line-height:1.5;margin:0 0 10px;text-wrap:balance;color:var(--cream)}
+.lead{font-family:var(--body);font-size:clamp(22px,2.3vw,28px);line-height:1.15;margin:8px 0;color:var(--cream);max-width:68ch}
+.muted{color:#9fb3aa}
+.row{display:flex;gap:12px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:18px}
+
+/* ---------- Panel ---------- */
+#panelWrap{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:12px max(12px,env(safe-area-inset-right,0px)) 12px max(12px,env(safe-area-inset-left,0px));background:rgba(11,16,15,.45)}
+#panel{width:min(1080px,100%);max-height:100%;overflow:auto;background:rgba(17,23,22,.97);border:4px solid var(--cream);box-shadow:0 0 0 4px var(--ever),8px 8px 0 4px #000;padding:20px 22px;overscroll-behavior:contain}
+.fb{display:flex;gap:20px;align-items:flex-start}
+.fb-ic{flex:none;width:64px;height:64px;display:grid;place-items:center;font-size:30px;color:var(--ink);background:var(--sage);border:3px solid var(--cream)}
+.fb.no .fb-ic{background:var(--bad)}
+@media (max-width:560px){#panel{padding:16px 14px}.fb{flex-direction:column;gap:10px}.fb-ic{width:48px;height:48px;font-size:22px}}
+
+/* ---------- Dialogue ---------- */
+#dialog{position:absolute;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:12px;margin:0 auto;max-width:1000px;z-index:30;
+  background:var(--cream);color:var(--ink);border:4px solid var(--ink);box-shadow:0 0 0 4px var(--ever),6px 6px 0 4px #000;
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;padding:14px 18px 16px 14px;cursor:pointer;user-select:none}
+#dPor{width:76px;height:76px;image-rendering:pixelated;background:var(--sage);border:3px solid var(--ink)}
+#dWho{font-size:11px;color:var(--ever);margin-bottom:8px;letter-spacing:1px}
+#dTxt{font-family:var(--body);font-size:clamp(22px,2.4vw,31px);line-height:1.12;min-height:2.3em}
+.dnext{position:absolute;right:12px;bottom:6px;font-size:10px;color:var(--ever);animation:blink 1s steps(2) infinite}
+#dialog.nar{background:var(--dark);color:var(--cream);border-color:var(--amber)}
+#dialog.nar #dPor{display:none}
+#dialog.nar{grid-template-columns:minmax(0,1fr)}
+#dialog.nar #dWho{display:none}
+#dialog.nar .dnext{color:var(--amber)}
+@keyframes blink{50%{opacity:0}}
+@media (max-width:560px){#dPor{width:52px;height:52px}#dialog{gap:10px;padding:10px 12px 14px 10px}#dWho{font-size:9px}}
+
+/* ---------- Splash ---------- */
+#splash{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(17,23,22,.94);text-align:center;padding:20px;cursor:pointer}
+.sp-l{font-size:14px;color:var(--amber);letter-spacing:3px}
+.sp-t{font-size:clamp(18px,4vw,40px);line-height:1.4;color:var(--cream);text-shadow:4px 4px 0 var(--ever);text-wrap:balance;max-width:20ch}
+.sp-go{font-size:10px;color:#9fb3aa;animation:blink 1.1s steps(2) infinite}
+.compass{width:min(420px,92%);background:var(--deep);border:3px solid var(--sage);padding:12px 14px;text-align:left}
+.c-h{font-size:9px;color:var(--amber);letter-spacing:2px;margin-bottom:8px}
+.c-r{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2em;gap:8px;align-items:center;font-size:8px;margin:6px 0}
+.c-b{height:10px;background:#1a2421;border:2px solid #2c3e37}
+.c-b i{display:block;height:100%;background:var(--amber)}
+.c-r b{text-align:right;font-weight:normal}
+
+/* ---------- Title ---------- */
+#title{position:absolute;inset:0;z-index:45;display:flex;align-items:center;padding:20px max(20px,env(safe-area-inset-left,0px));background:linear-gradient(90deg,rgba(17,23,22,.92) 0,rgba(17,23,22,.78) 55%,rgba(17,23,22,.15) 100%)}
+.t-in{max-width:620px;display:grid;gap:16px}
+.t-kick{font-size:10px;color:var(--amber);letter-spacing:2px}
+#title h1{margin:0;font-size:clamp(26px,5.2vw,58px);line-height:1.18;color:var(--cream);text-shadow:5px 5px 0 var(--ever),9px 9px 0 #000}
+#title h1 span{color:var(--amber)}
+.t-sub{font-family:var(--body);font-size:clamp(22px,2.4vw,30px);line-height:1.1;margin:0;color:var(--cream)}
+.btn.big{font-size:16px;padding:16px 22px;justify-self:start}
+.t-help{font-size:9px;color:#9fb3aa;line-height:1.8}
+.t-fine{font-family:var(--body);font-size:19px;color:#8ea39a}
+@media (max-width:560px){#title{background:rgba(17,23,22,.86);overflow:auto;align-items:flex-start}}
+
+/* ---------- Pause ---------- */
+#pauseO{position:absolute;inset:0;z-index:65;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(11,16,15,.93);text-align:center;padding:20px}
+#pauseO h2{font-size:28px;margin:0;color:var(--amber)}
+#pauseO p{font-family:var(--body);font-size:24px;margin:0;max-width:40ch;line-height:1.15}
+
+/* ---------- Toasts ---------- */
+#toasts{position:absolute;top:10px;right:max(10px,env(safe-area-inset-right,0px));z-index:75;width:min(380px,78%);display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--dark);border:3px solid var(--sage);border-left-width:10px;padding:8px 10px;box-shadow:4px 4px 0 #000;animation:tin .25s steps(4)}
+.toast b{display:block;font-size:10px;font-weight:normal;line-height:1.5}
+.toast span{display:block;font-family:var(--body);font-size:20px;line-height:1.05;color:#d9dcd6;margin-top:3px}
+.toast.good{border-color:var(--sage)} .toast.good b{color:#8fd1ad}
+.toast.bad{border-color:var(--bad)} .toast.bad b{color:#f08a70}
+.toast.neu{border-color:var(--amber)} .toast.neu b{color:var(--amber)}
+.toast.path{border-color:var(--cream)} .toast.path b{color:var(--cream)}
+.toast.out{opacity:0;transition:opacity .4s}
+@keyframes tin{from{transform:translateX(30px);opacity:0}}
+@media (max-width:560px){.toast span{font-size:18px}.toast b{font-size:8px}}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ===== levels_a.css ===== */
+/* ===== LEVELS A: slide, Five Forces, cafe UI, evidence cards, rush, option cards ===== */
+
+/* Level 1 board briefing slide */
+#slide{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(900px,calc(100% - 24px));z-index:8;
+  background:var(--cream);color:var(--dark);border:4px solid var(--dark);box-shadow:0 0 0 4px var(--ever),6px 6px 0 4px #000;padding:12px 14px}
+.sl-h{display:flex;justify-content:space-between;gap:10px;font-family:var(--pix);font-size:10px;letter-spacing:1px;color:var(--ever);
+  border-bottom:3px solid var(--ever);padding-bottom:8px;margin-bottom:8px}
+.sl-facts{display:grid;gap:8px}
+.sl-fact{display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:12px;align-items:center;animation:slIn .35s steps(4)}
+.sl-fact b{font-family:var(--pix);font-size:clamp(12px,1.6vw,18px);color:var(--cream);background:var(--ever);padding:8px;text-align:center}
+.sl-fact span{font-family:var(--body);font-size:clamp(19px,2vw,26px);line-height:1.05}
+@keyframes slIn{from{transform:translateX(-16px);opacity:0}to{transform:none;opacity:1}}
+
+/* Five Forces */
+.forces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"new . sup" "riv buy sub";gap:10px;margin:8px 0 14px}
+.force{display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;cursor:pointer;min-width:0;
+  background:var(--ever);color:var(--cream);border:3px solid var(--cream);box-shadow:4px 4px 0 #000;padding:12px;font-family:var(--pix)}
+.force:hover,.force:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.force .f-name{font-size:10px;letter-spacing:1px;color:var(--amber)}
+.force .f-lvl{font-size:clamp(14px,1.8vw,20px)}
+.force .f-txt{font-family:var(--body);font-size:22px;line-height:1.05}
+.force.on{background:var(--amber);color:var(--dark);border-color:var(--dark);animation:flipIn .3s steps(3)}
+.force.on .f-name{color:var(--ever)}
+.force.dim{opacity:.5;cursor:default;box-shadow:none;border-style:dashed}
+@keyframes flipIn{from{transform:scaleX(.1)}to{transform:none}}
+@media (max-width:640px){.forces{grid-template-columns:1fr;grid-template-areas:"riv" "buy" "sub" "new" "sup"}}
+
+/* Cafe prompt + return button */
+#prompt{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:6;max-width:calc(100% - 24px);
+  background:rgba(17,23,22,.88);color:var(--cream);border:3px solid var(--sage);padding:8px 12px;
+  font-family:var(--pix);font-size:clamp(8px,1.1vw,11px);letter-spacing:1px;text-align:center;pointer-events:none}
+#retBtn{position:absolute;right:12px;bottom:56px;z-index:7;font-size:11px;animation:retPulse 1.2s steps(2) infinite}
+@keyframes retPulse{50%{box-shadow:0 0 0 4px var(--amber),4px 4px 0 #000}}
+
+/* Evidence cards */
+.evcard h2{margin-top:4px}
+.evcard .lead.small{font-size:20px;opacity:.85}
+.evcard.bonus{border-left:6px solid var(--amber);padding-left:14px}
+.svbox{background:#0b100f;border:3px solid var(--sage);padding:14px 14px 10px;margin:10px 0;display:grid;gap:12px}
+.sv-l{font-family:var(--pix);font-size:10px;letter-spacing:1px;color:var(--amber);margin-bottom:6px}
+.sv-t{position:relative;height:26px;background:#1b2624;border:2px solid #2d3d38}
+.sv-b{position:absolute;left:0;top:5px;bottom:5px;background:var(--sage);border-radius:0 4px 4px 0}
+.sv-e{position:absolute;top:0;bottom:0;background:rgba(211,154,78,.35);border-left:2px solid var(--amber);border-right:2px solid var(--amber)}
+.sv-v{position:absolute;top:50%;transform:translate(8px,-50%);font-family:var(--pix);font-size:11px;color:var(--cream);
+  background:var(--dark);padding:2px 4px}
+.sv-axis{display:flex;justify-content:space-between;font-family:var(--pix);font-size:8px;color:#9fb1aa}
+.sv-key{display:flex;flex-wrap:wrap;gap:6px 16px;font-family:var(--pix);font-size:8px;color:#cfd7d3}
+.sv-key i{display:inline-block;width:12px;height:10px;margin-right:6px;vertical-align:middle}
+.k-b{background:var(--sage)} .k-e{background:rgba(211,154,78,.35);border:2px solid var(--amber)}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.chip{background:var(--ever);border:3px solid var(--sage);padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.chip b{font-family:var(--pix);font-size:clamp(16px,2vw,22px);color:var(--cream)}
+.chip span{font-family:var(--pix);font-size:8px;line-height:1.5;letter-spacing:1px;color:var(--amber)}
+.chip.warn{border-color:var(--amber)} .chip.warn b{color:var(--amber)}
+.theme{background:var(--cream);color:var(--dark);border:4px solid var(--amber);padding:12px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
+.theme .kick{color:var(--ever)}
+.theme b{font-family:var(--body);font-size:28px;line-height:1}
+.dots{display:grid;grid-template-columns:repeat(17,minmax(0,14px));gap:4px;margin:10px 0}
+.dots i{display:block;aspect-ratio:1;max-width:100%;background:#2d3d38}
+.dots i.y{background:var(--amber)}
+.bigquote{font-family:var(--pix);font-size:clamp(13px,2vw,22px);line-height:1.6;color:var(--amber);margin:14px 0 6px}
+
+/* Drive-thru rush HUD */
+#rushUI{position:absolute;inset:0;z-index:7;pointer-events:none}
+#rushTop{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 20px));pointer-events:none;
+  background:rgba(17,23,22,.9);border:3px solid var(--cream);padding:8px 12px;font-family:var(--pix);color:var(--cream);display:grid;gap:6px}
+.rt-stats{display:flex;justify-content:space-between;gap:8px;font-size:clamp(8px,1.1vw,12px)}
+.rt-stats b{color:var(--amber)}
+.rt-stats b.low{color:var(--bad);animation:retPulse .6s steps(2) infinite}
+.rt-order{font-size:clamp(9px,1.3vw,14px);color:var(--cream)}
+.rt-order span{color:var(--amber)}
+.rt-order span.done{color:var(--sage);text-decoration:line-through}
+.rt-order i{font-style:normal;opacity:.7}
+.rt-msg{font-size:9px;color:var(--bad);min-height:9px}
+#rushBtns{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:min(760px,calc(100% - 16px));
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;pointer-events:auto}
+.drink{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;touch-action:manipulation;
+  background:var(--ever);color:var(--cream);border:3px solid var(--cream);box-shadow:4px 4px 0 #000;padding:8px 4px;
+  font-family:var(--pix);font-size:clamp(8px,1.05vw,11px);min-width:0}
+.drink img{width:clamp(36px,5vw,60px);height:auto;image-rendering:pixelated}
+.drink em{font-style:normal;color:var(--amber)}
+.drink.sel{outline:3px solid var(--amber);outline-offset:2px}
+.drink:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
+.drink:focus-visible{outline:3px solid var(--amber)}
+
+/* Level 3 option cards */
+.ocards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:8px 0 14px}
+.ocard{position:relative;display:flex;flex-direction:column;gap:8px;text-align:left;cursor:pointer;min-width:0;
+  background:#1b2624;color:var(--cream);border:3px solid #6f857d;box-shadow:4px 4px 0 #000;padding:12px;font-family:var(--pix)}
+.ocard:hover,.ocard:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.oc-mark{align-self:flex-start;font-size:8px;letter-spacing:1px;padding:4px 6px;background:#2d3d38;color:#cfd7d3}
+.oc-title{font-size:11px;line-height:1.5;color:var(--amber)}
+.oc-t{font-family:var(--body);font-size:21px;line-height:1.05}
+.oc-why{font-family:var(--body);font-size:21px;line-height:1.05;color:var(--amber)}
+.oc-why:empty{display:none}
+.ocard.keep{background:var(--ever);border-color:var(--cream)}
+.ocard.keep .oc-mark{background:var(--amber);color:var(--dark)}
+.ocard.locked{cursor:default}
+.ocard.real{border-color:var(--sage)}
+.ocard.real .oc-mark{background:var(--sage);color:var(--cream)}
+.ocard.trap{opacity:.85}
+.ocard.trap .oc-mark{background:#3a2a24;color:var(--cream)}
+.ocard.wrong{border-color:var(--bad)}
+.ocard.wrong .oc-mark{background:var(--bad);color:var(--cream)}
+
+@media (prefers-reduced-motion: reduce){
+  .sl-fact,.force.on{animation:none}
+  #retBtn,.rt-stats b.low{animation:none}
+}
+
+/* level tag would collide with the rush scoreboard */
+#stage:has(#rushUI:not([hidden])) #lvl{display:none}
+
+
+/* ===== levels_b.css ===== */
+/* ===== LEVELS 4-6, FINAL, ENDINGS (Agent B) ===== */
+#panel.b-wide{width:min(1100px,100%)}
+.b-scroll{overflow-x:auto;max-width:100%}
+.b-small{font-family:var(--body);font-size:22px;color:var(--amber);margin:6px 0 0}
+.b-sub{margin-top:18px}
+
+/* LCD calculator */
+.b-lcd{background:#0d1c16;border:4px solid #2a2f2d;box-shadow:inset 0 0 0 3px #08120e,inset 0 0 40px rgba(79,127,108,.35),6px 6px 0 #000;padding:14px 16px;margin:14px 0}
+.b-lcd-top{display:flex;justify-content:space-between;align-items:center;font-family:var(--pix);font-size:9px;letter-spacing:1px;color:var(--sage);margin-bottom:10px}
+.b-led{width:10px;height:10px;background:var(--amber);box-shadow:0 0 8px var(--amber);animation:b-blink 1.2s steps(2) infinite}
+.b-lcd-note{font-family:var(--body);font-size:20px;color:#8fb8a6;margin-top:8px}
+.b-tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.b-tbl th,.b-tbl td{padding:10px 10px;text-align:left;border-bottom:2px dashed rgba(79,127,108,.45);vertical-align:middle}
+.b-tbl thead th{font-family:var(--pix);font-size:10px;color:var(--amber);letter-spacing:1px}
+.b-tbl tbody th{font-family:var(--pix);font-size:10px;color:#b9d6c8;letter-spacing:1px;font-weight:normal}
+.b-lcd .b-tbl td{font-family:var(--pix);font-size:clamp(14px,2vw,22px);color:#cdeedd;text-shadow:0 0 6px rgba(143,214,180,.55);white-space:nowrap}
+.b-tbl td.b-best{color:var(--cream)}
+.b-tbl td em{font-style:normal;font-family:var(--pix);font-size:8px;background:var(--amber);color:var(--dark);padding:3px 5px;margin-left:8px;vertical-align:middle;text-shadow:none}
+.b-take{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:var(--amber);color:var(--dark);font-family:var(--body);font-size:clamp(24px,2.6vw,30px);padding:10px 14px;box-shadow:4px 4px 0 #000;margin:6px 0 4px}
+.b-take-k{font-family:var(--pix);font-size:10px;background:var(--dark);color:var(--amber);padding:5px 7px}
+
+/* Program bars (to scale, from 0%) */
+.b-chart{border:3px solid var(--sage);padding:14px 16px 8px;margin:14px 0;background:rgba(30,58,49,.35)}
+.b-chart-h{font-family:var(--pix);font-size:9px;color:var(--amber);letter-spacing:1px;margin-bottom:12px}
+.b-bar-row{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:12px}
+.b-bar-name{font-family:var(--pix);font-size:9px;line-height:1.5;color:var(--cream)}
+.b-bar-track{position:relative;height:30px;background:rgba(17,23,22,.6);margin-right:70px}
+.b-grid i{position:absolute;top:0;bottom:0;width:1px;background:rgba(244,243,239,.12)}
+.b-bar{position:absolute;left:0;top:4px;bottom:4px;transition:width 1.1s steps(22);border-radius:0 4px 4px 0}
+.b-bar.cafe{background:#8a5236}
+.b-bar.two{background:var(--sage)}
+.b-bar.fix{background:var(--amber)}
+.b-bar-v{position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);font-family:var(--pix);font-size:12px;color:var(--cream);white-space:nowrap}
+.b-bar-row .b-bar-v{left:auto;right:-70px}
+.b-axis{position:relative;height:18px;margin-left:calc(min(240px,40%) + 12px);margin-right:70px;font-family:var(--pix);font-size:8px;color:#9fb5ab}
+.b-axis span{position:absolute;transform:translateX(-50%)}
+.b-prog td{font-family:var(--body);font-size:24px;color:var(--cream)}
+.b-prog tbody th{line-height:1.5}
+.b-prog small{display:block;font-family:var(--body);font-size:20px;color:var(--amber);letter-spacing:0}
+
+/* Stress test */
+.b-st{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;margin-top:10px}
+.b-sl{margin-bottom:20px}
+.b-sl label{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:var(--pix);font-size:9px;letter-spacing:1px;line-height:1.5;color:#cfe0d8;margin-bottom:6px}
+.b-sl label b{color:var(--amber);font-size:11px;font-weight:normal}
+.b-sl-wrap{position:relative;padding-bottom:20px}
+.b-sl input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0;cursor:pointer;display:block}
+.b-sl input[type=range]:focus{outline:none}
+.b-sl input[type=range]:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.b-sl input[type=range]::-webkit-slider-runnable-track{height:12px;background:var(--trk,var(--brown));border:2px solid var(--cream)}
+.b-sl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:24px;height:28px;margin-top:-10px;background:var(--cream);border:3px solid var(--dark);box-shadow:3px 3px 0 #000;border-radius:0}
+.b-sl input[type=range]::-moz-range-track{height:10px;background:var(--trk,var(--brown));border:2px solid var(--cream)}
+.b-sl input[type=range]::-moz-range-thumb{width:20px;height:24px;background:var(--cream);border:3px solid var(--dark);box-shadow:3px 3px 0 #000;border-radius:0}
+.b-mk{position:absolute;top:0;width:0;height:30px;pointer-events:none}
+.b-mk::before{content:"";position:absolute;left:-2px;top:2px;width:4px;height:26px;background:var(--dark);box-shadow:0 0 0 1px var(--amber)}
+.b-mk span{position:absolute;top:31px;left:0;transform:translateX(-50%);font-family:var(--pix);font-size:8px;color:var(--amber);white-space:nowrap}
+.b-mk[hidden]{display:none}
+.b-legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-family:var(--pix);font-size:8px;color:#cfe0d8}
+.b-legend span{display:inline-flex;align-items:center;gap:6px}
+.b-sw{display:inline-block;width:14px;height:14px;border:2px solid var(--cream)}
+.b-sw.cafe{background:#8a5236}.b-sw.dt{background:var(--sage)}.b-sw.mk{background:var(--dark);border-color:var(--amber);width:6px}
+
+.b-sign{font-family:var(--pix);text-align:center;padding:16px 10px;border:6px dotted var(--amber);box-shadow:0 0 0 4px var(--dark),0 0 0 8px var(--cream),8px 8px 0 8px #000;margin:4px 8px 22px;font-size:12px;letter-spacing:2px;line-height:1.6}
+.b-sign b{display:block;font-size:clamp(20px,3vw,32px);letter-spacing:1px;margin-top:6px;font-weight:normal}
+.b-sign.dt{background:var(--sage);color:var(--cream)}
+.b-sign.cafe{background:#8a5236;color:var(--cream)}
+.b-sign.flip{animation:b-flash .7s steps(2) 3}
+.b-read{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.b-read div{background:rgba(30,58,49,.5);border:2px solid var(--sage);padding:8px 10px}
+.b-read span{display:block;font-family:var(--pix);font-size:7px;line-height:1.5;letter-spacing:1px;color:#b9d6c8}
+.b-read b{font-family:var(--pix);font-size:14px;color:var(--cream);font-weight:normal;font-variant-numeric:tabular-nums}
+.b-miss{border:3px solid var(--cream);padding:10px 12px}
+.b-m{font-family:var(--body);font-size:22px;line-height:1.15;color:#cfe0d8;display:flex;gap:10px;margin-top:6px}
+.b-m i{font-style:normal;font-family:var(--pix);font-size:10px;color:var(--amber);padding-top:4px;flex:none}
+.b-m.done{color:var(--amber)}
+.b-reno{border:3px solid var(--amber);padding:12px 16px;margin-top:6px;background:rgba(74,47,35,.35)}
+.b-reno-out{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.b-reno-out div span{display:block;font-family:var(--pix);font-size:7px;letter-spacing:1px;color:#e7cfa9}
+.b-reno-out div b{font-family:var(--pix);font-size:16px;font-weight:normal;color:var(--cream)}
+.b-chip{font-family:var(--pix);font-size:9px;padding:8px 10px;border:2px solid var(--cream)}
+.b-chip.two{background:var(--sage);color:var(--cream)}
+.b-chip.fix{background:var(--amber);color:var(--dark);animation:b-flash .6s steps(2) 2}
+.b-note{border-left:6px solid var(--sage);padding-left:12px}
+
+/* Pilot builder */
+.b-prow{border:none;margin:0 0 14px;padding:0;min-width:0}
+.b-prow legend{font-family:var(--pix);font-size:10px;letter-spacing:1px;color:var(--amber);margin-bottom:8px;padding:0}
+.b-popts{display:flex;flex-wrap:wrap;gap:8px}
+.b-opt{font-family:var(--body);font-size:22px;line-height:1.05;padding:8px 12px;background:var(--dark);border-color:var(--sage)}
+.b-opt[aria-pressed=true]{background:var(--amber);color:var(--dark);border-color:var(--cream)}
+.b-chk i{font-style:normal;font-family:var(--pix);font-size:10px;margin-right:8px}
+.b-fixed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:6px}
+.b-fixed div{border:2px dashed var(--sage);padding:10px 12px}
+.b-fixed b{display:block;font-family:var(--pix);font-size:8px;letter-spacing:1px;color:var(--amber);font-weight:normal;margin-bottom:6px}
+.b-fixed span{font-family:var(--body);font-size:22px;line-height:1.1}
+.b-reslist{display:grid;gap:8px;margin:10px 0}
+.b-res{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:10px 12px;border:3px solid var(--sage);background:rgba(30,58,49,.35)}
+.b-res.n{border-color:var(--bad);background:rgba(200,87,62,.12)}
+.b-res-m{font-family:var(--pix);font-size:16px;color:var(--sage)}
+.b-res.n .b-res-m{color:var(--bad)}
+.b-res b{display:block;font-family:var(--pix);font-size:9px;line-height:1.6;font-weight:normal;color:var(--cream)}
+.b-res span{font-family:var(--body);font-size:22px;line-height:1.1;color:#d7e3de}
+
+/* Endings */
+.b-end-t{font-size:clamp(18px,3.4vw,34px)!important;line-height:1.35;color:var(--cream);text-shadow:4px 4px 0 var(--ever)}
+.b-end.best .b-end-t{color:var(--amber);text-shadow:4px 4px 0 #000}
+.b-end.best{position:relative}
+.b-warn{color:var(--amber)}
+.b-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.b-stat{border:3px solid var(--sage);padding:8px 10px;background:rgba(30,58,49,.4)}
+.b-stat span{display:block;font-family:var(--pix);font-size:7px;letter-spacing:1px;line-height:1.5;color:#b9d6c8}
+.b-stat b{font-family:var(--pix);font-size:16px;font-weight:normal;color:var(--cream)}
+.b-stat small{font-family:var(--body);font-size:20px;color:#9fb5ab;margin-left:4px}
+.b-thought{display:grid;gap:10px;margin:12px 0}
+.b-thought div{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:14px;padding:10px 0;border-bottom:2px dashed rgba(79,127,108,.5)}
+.b-thought b{font-family:var(--pix);font-size:9px;line-height:1.6;color:var(--amber);font-weight:normal}
+.b-thought p{margin:0;font-family:var(--body);font-size:clamp(22px,2.2vw,26px);line-height:1.15;max-width:65ch}
+.b-rplist{display:grid;gap:8px;margin:12px 0}
+.b-rp{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 12px;border:3px solid var(--sage);animation:b-in .35s steps(4)}
+.b-rp.n{border-color:var(--amber)}
+.b-rp.x{border-color:#56605c}
+.b-rp-l{font-family:var(--pix);font-size:8px;line-height:1.6;color:var(--amber)}
+.b-rp-c{font-family:var(--body);font-size:21px;line-height:1.1}
+.b-rp-c span{display:block;font-family:var(--pix);font-size:7px;letter-spacing:1px;color:#9fb5ab;margin-bottom:4px}
+.b-rp-c.team{color:#d7e8df}
+.b-rp-m{font-family:var(--pix);font-size:9px;white-space:nowrap;color:var(--sage)}
+.b-rp.n .b-rp-m{color:var(--amber)}
+.b-rp-total{font-family:var(--pix);font-size:11px;color:var(--dark);background:var(--amber);padding:10px 12px;box-shadow:4px 4px 0 #000;animation:b-in .35s steps(4)}
+.b-risks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.b-risks .btn{text-align:center}
+.b-risks .btn.on{background:var(--amber);color:var(--dark)}
+.b-ans{min-height:2.4em}
+
+@keyframes b-flash{50%{filter:brightness(1.6);transform:scale(1.03)}}
+@keyframes b-blink{50%{opacity:.2}}
+@keyframes b-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+@media (max-width:760px){
+  .b-st{grid-template-columns:1fr}
+  .b-st-right{order:-1}
+  .b-sign{margin:4px 6px 18px}
+  .b-fixed,.b-risks{grid-template-columns:1fr}
+  .b-stats{grid-template-columns:1fr 1fr}
+  .b-bar-row{grid-template-columns:1fr;gap:6px}
+  .b-axis{margin-left:0}
+  .b-thought div{grid-template-columns:1fr;gap:4px}
+  .b-rp{grid-template-columns:1fr}
+  .b-lcd .b-tbl th,.b-lcd .b-tbl td{padding:8px 6px}
+}
+@media (prefers-reduced-motion:reduce){
+  .b-sign.flip,.b-chip.fix,.b-led,.b-rp,.b-rp-total{animation:none}
+  .b-bar{transition:none}
+}
+
+
+/* ===== connect.css ===== */
+
+/* ===== connect card (end screens) ===== */
+.connect{display:flex;gap:20px;align-items:center;margin-top:18px;padding:16px;background:var(--ever);border:3px solid var(--amber);box-shadow:4px 4px 0 #000}
+.connect .qr{flex:none;display:block;width:168px;height:168px;background:var(--cream);border:4px solid var(--cream);image-rendering:pixelated}
+.connect .qr svg{display:block;width:100%;height:100%}
+.connect .qr:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.connect .c-txt{min-width:0;display:grid;gap:10px;justify-items:start}
+.connect .kick{margin:0}
+.connect .lead{margin:0}
+.c-btn{display:inline-block;text-decoration:none}
+.c-url{font-family:var(--body);font-size:20px;color:#cfe0d8;overflow-wrap:anywhere;user-select:all}
+.connect.compact .qr{width:116px;height:116px}
+.connect.compact .lead{font-size:clamp(20px,2vw,24px)}
+@media (max-width:560px){.connect{flex-direction:column;align-items:flex-start}.connect .qr{width:150px;height:150px}}
+/* keep the QR clean for phone cameras: no scanlines while it is on screen */
+#stage:has(.connect) #crt{display:none}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="meter" id="mConf"><div class="lbl"><span>BOARD CONFIDENCE</span><span class="v">50</span></div><div class="bar"><i></i></div></div>
+    <div class="meter" id="mCap"><div class="lbl"><span>CAPITAL USED</span></div><div class="capv v">$0</div></div>
+    <div class="meter" id="mBrand"><div class="lbl"><span>BRAND STRENGTH</span><span class="v">60</span></div><div class="bar"><i></i></div></div>
+    <div class="meter" id="mRisk"><div class="lbl"><span>RISK</span><span class="v">30</span></div><div class="bar"><i></i></div></div>
+    <div class="ctrls">
+      <button class="ib" id="bSkip" disabled title="Skip dialogue (Tab to focus)">SKIP &#9654;&#9654;</button>
+      <button class="ib" id="bPause" title="Pause (P)">PAUSE</button>
+      <button class="ib" id="bMute" title="Sound on/off (M)">SOUND ON</button>
+      <button class="ib" id="bCrt" title="CRT scanlines">CRT</button>
+    </div>
+  </header>
+  <main id="stage">
+    <canvas id="cv" width="320" height="180" aria-label="Game screen"></canvas>
+    <div id="lvl"></div>
+    <div id="slide" hidden></div>
+    <div id="prompt" hidden></div>
+    <button id="retBtn" class="btn primary" hidden>RETURN TO BOARD &#9654;</button>
+    <div id="rushUI" hidden><div id="rushTop"></div><div id="rushBtns"></div></div>
+    <div id="dialog" hidden><canvas id="dPor" width="12" height="12"></canvas><div class="dbody"><div id="dWho"></div><div id="dTxt" aria-live="polite"></div></div><div class="dnext">&#9660;</div></div>
+    <div id="panelWrap" hidden><div id="panel" role="dialog" aria-modal="true"></div></div>
+    <div id="splash" hidden></div>
+    <div id="title">
+      <div class="t-in">
+        <div class="t-kick">AN EVERGREEN COFFEE CO. STRATEGY GAME</div>
+        <h1>THE<br><span>DRIVE-THRU</span><br>DECISION</h1>
+        <p class="t-sub">You are the new Head of Store Strategy. The board wants one answer: keep building only seated cafes, or put some money into cheaper drive-thru-only stores?</p>
+        <button class="btn primary big" id="bStart">&#9654; PRESS START</button>
+        <div class="t-help">MOVE: ARROWS / WASD &middot; ACT: SPACE / ENTER<br>OR USE MOUSE / TOUCH &middot; ABOUT 10 MINUTES</div>
+        <div class="t-fine">Evergreen Coffee Co., Rapid Roast and Seven Bean are fictional companies. Made for an MBA strategy class.</div>
+      </div>
+    </div>
+    <div id="pauseO" hidden></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="fade"></div>
+    <div id="crt"></div>
+  </main>
+</div>
+<script>
+'use strict';
+// ===== engine.js =====
+// ================= ENGINE: state, meters, dialogue, panels, input, loop =================
+const W = 320, H = 180;
+const PAL = { ever:'#1E3A31', dark:'#111716', cream:'#F4F3EF', amber:'#D39A4E', sage:'#4F7F6C', brown:'#4A2F23' };
+const cv = document.getElementById('cv');
+const cx = cv.getContext('2d');
+cx.imageSmoothingEnabled = false;
+const $ = s => document.querySelector(s);
+const R = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function hsh(a, b, c) {
+  let n = (a | 0) * 374761393 + (b | 0) * 668265263 + (c | 0) * 1442695041;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('dtd_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('dtd_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// ---------- people ----------
+const PEOPLE = {
+  chair: { name:'CHAIR ROSA',        skin:'#c68b62', hair:'#2b1d16', suit:'#4F7F6C', shirt:'#F4F3EF', long:true, x:160 },
+  cfo:   { name:'CFO DEV',           skin:'#8d5a3b', hair:'#111716', suit:'#4A2F23', shirt:'#F4F3EF', x:108 },
+  brand: { name:'BRAND CHIEF LENA',  skin:'#f0c9a0', hair:'#D39A4E', suit:'#2a5446', shirt:'#F4F3EF', long:true, x:212 },
+  ops:   { name:'OPS CHIEF MARCO',   skin:'#b07850', hair:'#3b2a20', suit:'#2d4a3f', shirt:'#D39A4E', x:56 },
+  risk:  { name:'RISK DIRECTOR HAL', skin:'#e2b48c', hair:'#a8a89c', suit:'#5a4636', shirt:'#F4F3EF', x:264 },
+  you:   { name:'YOU, HEAD OF STRATEGY', skin:'#c98e66', hair:'#1b1310', suit:'#1E3A31', shirt:'#F4F3EF' },
+  jo:    { name:'BARISTA JO',        skin:'#9c6644', hair:'#111716', suit:'#1E3A31', shirt:'#111716', apron:true },
+  nar:   { name:'', narr:true }
+};
+const BOARD_IDS = ['ops', 'cfo', 'chair', 'brand', 'risk'];
+
+// ---------- state ----------
+function freshState() {
+  return { conf:50, cap:0, brand:60, risk:30, tally:{ cafe:0, two:0, fix:0 }, rec:{}, evidence:{},
+           scene:'title', slideMode:'logo', speaker:null, votes:{}, ending:null, call:null };
+}
+let S = freshState();
+let paused = false;
+let muted = store.get('muted', false);
+let crtOn = store.get('crt', true);
+let D = null;            // active dialogue
+let splashFin = null;    // active splash finisher
+const keys = { up:false, down:false, left:false, right:false };
+
+const PATHN = { cafe:'STAY THE COURSE', two:'TWO FORMATS', fix:'FIX THE BASE' };
+const METERS = {
+  conf:  { name:'BOARD CONFIDENCE', good:1,  el:'#mConf' },
+  brand: { name:'BRAND STRENGTH',   good:1,  el:'#mBrand' },
+  risk:  { name:'RISK',             good:-1, el:'#mRisk' },
+  cap:   { name:'CAPITAL USED',     good:0,  el:'#mCap' }
+};
+
+function fmt$(v) {
+  const a = Math.abs(v);
+  if (a >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
+  if (a >= 1e6) return '$' + (Math.round(v / 1e5) / 10).toString().replace(/\.0$/, '') + 'M';
+  if (a >= 1e3) return '$' + Math.round(v / 1e3) + 'K';
+  return '$' + Math.round(v);
+}
+
+function renderHUD() {
+  for (const m of ['conf', 'brand', 'risk']) {
+    const el = $(METERS[m].el);
+    el.querySelector('.v').textContent = Math.round(S[m]);
+    el.querySelector('.bar i').style.width = clamp(S[m], 0, 100) + '%';
+  }
+  $('#mCap .v').textContent = fmt$(S.cap);
+}
+
+function flashMeter(m) {
+  const el = $(METERS[m].el);
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+function pushToast(cls, head, why) {
+  const box = $('#toasts');
+  const t = document.createElement('div');
+  t.className = 'toast ' + cls;
+  t.innerHTML = '<b></b><span></span>';
+  t.querySelector('b').textContent = head;
+  t.querySelector('span').textContent = why || '';
+  if (!why) t.querySelector('span').remove();
+  box.prepend(t);
+  while (box.children.length > 4) box.lastChild.remove();
+  setTimeout(() => t.classList.add('out'), 4800);
+  setTimeout(() => t.remove(), 5300);
+}
+
+// fx([{m, d, why}]) — change meters, explain each move
+function fx(list) {
+  list.forEach((e, i) => {
+    const before = S[e.m];
+    S[e.m] += e.d;
+    if (e.m !== 'cap') S[e.m] = clamp(S[e.m], 0, 100);
+    else S[e.m] = Math.max(0, S[e.m]);
+    const delta = S[e.m] - before;
+    if (!delta) return;
+    const meta = METERS[e.m];
+    const good = meta.good === 0 ? null : (delta * meta.good > 0);
+    const amt = e.m === 'cap' ? (delta > 0 ? '+' : '-') + fmt$(Math.abs(delta)) : (delta > 0 ? '+' : '') + Math.round(delta);
+    setTimeout(() => {
+      pushToast(good === null ? 'neu' : good ? 'good' : 'bad', (delta > 0 ? '▲ ' : '▼ ') + amt + ' ' + meta.name, e.why);
+      flashMeter(e.m);
+    }, i * 380);
+  });
+  renderHUD();
+}
+
+function lean(path, n) {
+  S.tally[path] += n;
+  pushToast('path', '▶ PATH: ' + PATHN[path] + ' +' + n, 'Your choices are pulling toward this ending.');
+}
+
+function moodScore(id) {
+  const capScore = S.cap <= 50e6 ? 72 : S.cap <= 400e6 ? 45 : 22;
+  switch (id) {
+    case 'chair': return S.conf;
+    case 'cfo':   return S.conf * 0.5 + capScore * 0.5;
+    case 'brand': return S.brand;
+    case 'ops':   return 100 - S.risk * 0.9;
+    case 'risk':  return 100 - S.risk;
+  }
+  return 50;
+}
+function moodOf(id) { const v = moodScore(id); return v >= 55 ? 'happy' : v >= 38 ? 'neutral' : 'worried'; }
+
+function compassHTML() {
+  const t = S.tally, mx = Math.max(4, t.cafe, t.two, t.fix);
+  return '<div class="compass"><div class="c-h">STRATEGY COMPASS</div>' +
+    ['cafe', 'two', 'fix'].map(k =>
+      `<div class="c-r"><span>${PATHN[k]}</span><div class="c-b"><i style="width:${(t[k] / mx * 100).toFixed(0)}%"></i></div><b>${t[k]}</b></div>`
+    ).join('') + '</div>';
+}
+
+function setLevelTag(t) { $('#lvl').textContent = t || ''; }
+
+// ---------- dialogue ----------
+const dlg = $('#dialog'), dTxt = $('#dTxt'), dWho = $('#dWho'), dPor = $('#dPor');
+function say(lines, done) {
+  D = { lines, i:-1, done, chars:0, typing:false, full:'' };
+  dlg.hidden = false;
+  updSkip();
+  nextLine();
+}
+function nextLine() {
+  if (!D) return;
+  D.i++;
+  if (D.i >= D.lines.length) {
+    const cb = D.done;
+    D = null; S.speaker = null;
+    dlg.hidden = true;
+    updSkip();
+    if (cb) cb();
+    return;
+  }
+  const L = D.lines[D.i];
+  const P = PEOPLE[L.s] || PEOPLE.nar;
+  S.speaker = L.s;
+  dlg.classList.toggle('nar', !!P.narr);
+  dWho.textContent = P.name;
+  if (!P.narr && P.face) {
+    const g = dPor.getContext('2d');
+    g.clearRect(0, 0, 12, 12);
+    g.drawImage(P.face, 0, 0);
+  }
+  D.full = L.t; D.chars = 0; D.typing = true;
+  dTxt.textContent = '';
+  if (L.on) L.on();
+}
+function dialogUpdate(dt) {
+  if (!D || !D.typing) return;
+  const before = Math.floor(D.chars);
+  D.chars += dt * 52;
+  const n = Math.floor(D.chars);
+  if (n > before && n % 3 === 0 && !(PEOPLE[S.speaker] || {}).narr) sfx('blip');
+  if (n >= D.full.length) { D.typing = false; dTxt.textContent = D.full; }
+  else dTxt.textContent = D.full.slice(0, n);
+}
+function advance() {
+  if (!D) return;
+  if (D.typing) { D.typing = false; dTxt.textContent = D.full; }
+  else nextLine();
+}
+function skipDialog() {
+  if (!D) return;
+  for (let j = D.i + 1; j < D.lines.length; j++) if (D.lines[j].on) D.lines[j].on();
+  D.i = D.lines.length - 1;
+  D.typing = false;
+  sfx('sel');
+  nextLine();
+}
+function updSkip() { $('#bSkip').disabled = !(D || splashFin); }
+
+// ---------- panels ----------
+const panelWrap = $('#panelWrap'), panel = $('#panel');
+function showPanel(html, cls) {
+  panel.className = cls || '';
+  panel.innerHTML = html;
+  panelWrap.hidden = false;
+  panel.scrollTop = 0;
+  requestAnimationFrame(() => {
+    const f = panel.querySelector('[data-focus]') || panel.querySelector('button:not([disabled]), input');
+    if (f) f.focus({ preventScroll:true });
+  });
+}
+function hidePanel() { panelWrap.hidden = true; panel.innerHTML = ''; }
+function panelOpen() { return !panelWrap.hidden; }
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+
+function choicePanel({ kick, q, lead, opts, onPick }) {
+  showPanel(
+    `<div class="kick">${kick || ''}</div><h2>${q}</h2>${lead ? `<p class="lead">${lead}</p>` : ''}` +
+    `<div class="choices">${opts.map((o, i) => `<button class="btn choice" data-i="${i}"><span class="tag">${o.k}</span><span>${o.t}</span></button>`).join('')}</div>`
+  );
+  panel.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+    sfx('sel');
+    hidePanel();
+    onPick(opts[+b.dataset.i]);
+  });
+}
+
+function feedback(ok, title, body, next, extra) {
+  showPanel(
+    `<div class="fb ${ok ? 'ok' : 'no'}"><div class="fb-ic">${ok ? '✓' : '✗'}</div><div>` +
+    `<h2>${title}</h2><p class="lead">${body}</p>${extra || ''}</div></div>` +
+    `<div class="row"><button class="btn primary" id="fbGo">CONTINUE ▶</button></div>`
+  );
+  $('#fbGo').onclick = () => { sfx('sel'); hidePanel(); next && next(); };
+}
+
+// ---------- splash / scenes ----------
+function splash(label, title, cb) {
+  const el = $('#splash');
+  el.innerHTML = `<div class="sp-l">${label}</div><div class="sp-t">${title}</div>${compassHTML()}<div class="sp-go">PRESS SPACE OR TAP</div>`;
+  el.hidden = false;
+  sfx('level');
+  let done = false;
+  const fin = () => {
+    if (done) return;
+    done = true;
+    el.hidden = true;
+    splashFin = null;
+    updSkip();
+    cb && cb();
+  };
+  splashFin = fin;
+  updSkip();
+  setTimeout(() => { if (!done && !paused) fin(); }, 4200);
+}
+
+function go(scene, cb) {
+  const f = $('#fade');
+  f.classList.add('on');
+  setTimeout(() => {
+    S.scene = scene;
+    for (const id of ['#prompt', '#retBtn', '#rushUI', '#slide']) $(id).hidden = true;
+    keys.up = keys.down = keys.left = keys.right = false;
+    f.classList.remove('on');
+    cb && cb();
+  }, 340);
+}
+
+// ---------- pause / mute / crt ----------
+function setPaused(p) {
+  paused = p;
+  if (typeof setAudioPaused === 'function') setAudioPaused(p);
+  const o = $('#pauseO');
+  if (p) {
+    o.innerHTML = `<h2>PAUSED</h2><p>Every choice moves the four meters up top and pulls you toward one of three endings.</p>${compassHTML()}` +
+      `<p class="muted" style="font-size:20px">Keys: arrows/WASD move &middot; Space/Enter act &middot; P pause &middot; M sound</p>` +
+      `<button class="btn primary" id="bResume">▶ RESUME</button>`;
+    o.hidden = false;
+    $('#bResume').onclick = () => setPaused(false);
+    $('#bResume').focus();
+  } else o.hidden = true;
+  $('#bPause').textContent = p ? 'RESUME' : 'PAUSE';
+}
+function setMute(m) {
+  muted = m; store.set('muted', m);
+  if (typeof setMuted === 'function') setMuted(m);
+  $('#bMute').textContent = m ? 'SOUND OFF' : 'SOUND ON';
+  $('#bMute').setAttribute('aria-pressed', String(!m));
+}
+function setCrt(c) {
+  crtOn = c; store.set('crt', c);
+  document.body.classList.toggle('nocrt', !c);
+  $('#bCrt').setAttribute('aria-pressed', String(c));
+}
+
+// ---------- game start ----------
+function startGame() {
+  S = freshState();
+  D = null; dlg.hidden = true;
+  if (splashFin) { $('#splash').hidden = true; splashFin = null; }
+  hidePanel();
+  $('#title').hidden = true;
+  setLevelTag('');
+  renderHUD();
+  updSkip();
+  intro();
+}
+function showTitle() {
+  S = freshState(); renderHUD();
+  D = null; dlg.hidden = true; hidePanel(); setLevelTag('');
+  S.scene = 'title';
+  for (const id of ['#prompt', '#retBtn', '#rushUI', '#slide']) $(id).hidden = true;
+  $('#title').hidden = false;
+  music('cafe');
+  $('#bStart').focus({ preventScroll:true });
+}
+
+// ---------- input ----------
+const KEYMAP = { arrowup:'up', w:'up', arrowdown:'down', s:'down', arrowleft:'left', a:'left', arrowright:'right', d:'right' };
+document.addEventListener('keydown', e => {
+  const k = e.key;
+  const kl = k.toLowerCase();
+  const tgt = e.target;
+  const inRange = tgt && tgt.tagName === 'INPUT';
+  audioInit();
+  if (kl === 'm' && !inRange) { setMute(!muted); return; }
+  if (kl === 'p' || k === 'Escape') { e.preventDefault(); setPaused(!paused); return; }
+  if (paused) return;
+  if (!$('#title').hidden) {
+    if (k === ' ' || k === 'Enter') { e.preventDefault(); startGame(); }
+    return;
+  }
+  if (splashFin && (k === ' ' || k === 'Enter')) { e.preventDefault(); splashFin(); return; }
+  if (D && (k === ' ' || k === 'Enter')) { e.preventDefault(); advance(); return; }
+  if (D) return;
+  if (S.scene === 'rush' && typeof RUSH !== 'undefined' && RUSH.active && !panelOpen()) {
+    if ('1234'.includes(k) || ['ArrowLeft', 'ArrowRight', 'a', 'd', 'A', 'D', ' ', 'Enter'].includes(k)) {
+      e.preventDefault(); rushKey(k.length === 1 ? k.toLowerCase() : k);
+    }
+    return;
+  }
+  if (S.scene === 'cafe' && !panelOpen()) {
+    if (KEYMAP[kl]) { keys[KEYMAP[kl]] = true; e.preventDefault(); return; }
+    if (k === ' ' || k === 'Enter') {
+      if (tgt && tgt.id === 'retBtn') return;
+      e.preventDefault(); cafeInteract(); return;
+    }
+  }
+  if (panelOpen() && !inRange && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) {
+    e.preventDefault();
+    const list = [...panel.querySelectorAll('button:not([disabled]), input, a[href]')];
+    if (!list.length) return;
+    let i = list.indexOf(document.activeElement);
+    i = (k === 'ArrowLeft' || k === 'ArrowUp') ? (i <= 0 ? list.length - 1 : i - 1) : (i + 1) % list.length;
+    list[i].focus();
+  }
+});
+document.addEventListener('keyup', e => { const m = KEYMAP[e.key.toLowerCase()]; if (m) keys[m] = false; });
+window.addEventListener('blur', () => { keys.up = keys.down = keys.left = keys.right = false; });
+
+$('#stage').addEventListener('pointerdown', e => {
+  audioInit();
+  if (paused) return;
+  if (e.target.closest('#panelWrap, #title, #pauseO, button, input, #rushUI, #slide')) return;
+  if (splashFin) { splashFin(); return; }
+  if (D) { advance(); return; }
+  if (S.scene === 'cafe' && !panelOpen()) {
+    const r = cv.getBoundingClientRect();
+    const wx = (e.clientX - r.left) / r.width * W, wy = (e.clientY - r.top) / r.height * H;
+    if (wx >= 0 && wy >= 0 && wx < W && wy < H) cafeClick(wx, wy);
+  }
+});
+
+$('#bStart').onclick = () => { audioInit(); startGame(); };
+$('#bSkip').onclick = () => { if (splashFin) splashFin(); else skipDialog(); };
+$('#bPause').onclick = () => setPaused(!paused);
+$('#bMute').onclick = () => { audioInit(); setMute(!muted); };
+$('#bCrt').onclick = () => setCrt(!crtOn);
+
+// ---------- canvas fit + loop ----------
+function fit() {
+  const st = $('#stage').getBoundingClientRect();
+  let s = Math.min(st.width / W, st.height / H);
+  if (s >= 2) s = Math.floor(s * 4) / 4;
+  cv.style.width = Math.floor(W * s) + 'px';
+  cv.style.height = Math.floor(H * s) + 'px';
+}
+window.addEventListener('resize', fit);
+if (window.ResizeObserver) new ResizeObserver(fit).observe($('#stage'));
+
+let lastT = performance.now(), T = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  if (!paused) {
+    T += dt;
+    dialogUpdate(dt);
+    if (S.scene === 'cafe') cafeUpdate(dt);
+    else if (S.scene === 'rush') rushUpdate(dt);
+  }
+  try { drawScene(S.scene, T); } catch (err) { if (!frame.warned) { console.error(err); frame.warned = true; } }
+  requestAnimationFrame(frame);
+}
+
+function boot() {
+  initArt();
+  setMute(muted);
+  setCrt(crtOn);
+  renderHUD();
+  fit();
+  showTitle();
+  requestAnimationFrame(frame);
+}
+
+
+// ===== art.js =====
+// ===================== ART + AUDIO (art.js) =====================
+// Pixel art renderer and chiptune audio for THE DRIVE-THRU DECISION.
+// Shares one script scope with engine.js. All art is drawn in code.
+
+const ART = { scene: null, t0: 0, skyWins: [], pl: null };
+
+// ---------- low-level helpers ----------
+function artCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  return c;
+}
+function gR(g, x, y, w, h, c) {
+  g.fillStyle = c;
+  g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+function artMk(map, pal, sc) {
+  sc = sc || 1;
+  const h = map.length, w = map[0].length;
+  const c = artCanvas(w * sc, h * sc), g = c.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = map[y][x];
+    if (k === '.' || !pal[k]) continue;
+    g.fillStyle = pal[k];
+    g.fillRect(x * sc, y * sc, sc, sc);
+  }
+  return c;
+}
+function artFlip(c) {
+  const d = artCanvas(c.width, c.height), g = d.getContext('2d');
+  g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
+  return d;
+}
+function artTxt(g, s, x, y, col, size) {
+  g.font = (size || 8) + 'px "Press Start 2P", monospace';
+  g.fillStyle = col;
+  g.textBaseline = 'alphabetic';
+  g.fillText(s, Math.round(x), Math.round(y));
+}
+
+// ---------- maps ----------
+const ART_FACE = [
+  "...hhhhhh...",
+  "..hhhhhhhh..",
+  ".hhhhhhhhhh.",
+  ".hssssssssh.",
+  ".ssessssess.",
+  ".ssssssssss.",
+  "..sssmmsss..",
+  "...ssssss...",
+  "....ssss....",
+  "..jjjccjjj..",
+  ".jjjjccjjjj.",
+  "jjjjjccjjjjj"
+];
+const ART_BACK = [
+  "...hhhhhh...",
+  "..hhhhhhhh..",
+  ".hhhhhhhhhh.",
+  ".hhhhhhhhhh.",
+  ".shhhhhhhhs.",
+  ".hhhhhhhhhh.",
+  "..hhhhhhhh..",
+  "...hhhhhh...",
+  "....ssss....",
+  "..jjjjjjjj..",
+  ".jjjjjjjjjj.",
+  "jjjjjjjjjjjj"
+];
+const ART_P8 = {
+  down: ["..hhhh..", ".hhhhhh.", ".hssssh.", ".sesses.", "..ssss..", ".jjccjj.", "jjjccjjj", "sjjccjjs", ".jjjjjj."],
+  up:   ["..hhhh..", ".hhhhhh.", ".hhhhhh.", ".hhhhhh.", "..ssss..", ".jjjjjj.", "jjjjjjjj", "sjjjjjjs", ".jjjjjj."],
+  side: ["..hhhh..", ".hhhhhh.", ".hhssss.", ".hhsses.", "..ssss..", ".jjjcjj.", ".jjjcjj.", ".jsjjjj.", ".jjjjjj."]
+};
+const ART_LEGS = {
+  front: [[".pp..pp.", ".pp..pp.", ".bb..bb."], [".pp..pp.", ".bb..pp.", ".....bb."], [".pp..pp.", ".pp..bb.", ".bb....."]],
+  side:  [["..pppp..", "..pppp..", "..bbbb.."], [".pp..pp.", ".pp..pp.", "bb....bb"], ["..pppp..", ".pp..pp.", ".bb..bb."]]
+};
+const ART_BARISTA = ["..hhhh..", ".hhhhhh.", ".hssssh.", ".sesses.", "..ssss..", ".cAAAAc.", "cAAAAAAc", "sAAAAAAs", ".AAAAAA."];
+const ART_LEAF9 = ["..ccccc..", ".cgggggc.", "cgggwgggc", "cggwwwggc", "cgwwwwwgc", "cggwwwggc", "cgggwgggc", ".cgggggc.", "..ccccc.."];
+const ART_LEAF7 = ["..ccc..", ".cgwgc.", "cgwwwgc", "cwwwwwc", "cgwwwgc", ".cgwgc.", "..ccc.."];
+const ART_MOOD = {
+  happy:   [".ggggg.", "ggggggg", "gdgggdg", "ggggggg", "gdgggdg", "ggdddgg", ".ggggg."],
+  neutral: [".ggggg.", "ggggggg", "gdgggdg", "ggggggg", "ggggggg", "gdddddg", ".ggggg."],
+  worried: [".ggggg.", "ggggggg", "gdgggdg", "ggggggg", "ggdddgg", "gdgggdg", ".ggggg."]
+};
+const ART_MOOD_COL = { happy: '#7fb89a', neutral: '#D39A4E', worried: '#C8573E' };
+const ART_DRINKS = [
+  ["..kkkkkk..", ".kkkkkkkk.", "..cccccc..", "..cccccc..", "..gggggg..", "..ggwggg..", "..gggggg..", "...cccc...", "...cccc...", "...cccc..."],
+  ["......gg..", ".....gg...", ".iiiiiiii.", ".iwddddwi.", ".iddwdddi.", ".idddddwi.", "..iddddi..", "..iggggi..", "..iddddi..", "...iiii..."],
+  ["......gg..", ".....gg...", ".iiiiiiii.", ".iwmmmmwi.", ".immwmmmi.", ".immmmmwi.", "..immmmi..", "..iggggi..", "..immmmi..", "...iiii..."],
+  ["...wwww...", "..wwbwww..", ".wwwwwbww.", "..cccccc..", "..cccccc..", "..gggggg..", "..ggwggg..", "..gggggg..", "...cccc...", "...cccc..."]
+];
+const ART_DRINK_PAL = { k: '#d6d0c2', c: '#F4F3EF', g: '#1E3A31', w: '#fff8e8', i: '#cfe3dc', d: '#4A2F23', m: '#8fbf73', b: '#6b4632' };
+const ART_DRINK_CACHE = {};
+
+const ART_CAR_COLS = ['#D39A4E', '#4F7F6C', '#F4F3EF', '#8a4a3a', '#5b7a99', '#9a9a90', '#6b4632'];
+
+// ---------- cars ----------
+function artCarV(g, x, y, col) { // 10x16, facing up
+  x = Math.round(x); y = Math.round(y);
+  const d = '#111716';
+  gR(g, x - 1, y + 3, 1, 3, d); gR(g, x + 10, y + 3, 1, 3, d);
+  gR(g, x - 1, y + 11, 1, 3, d); gR(g, x + 10, y + 11, 1, 3, d);
+  gR(g, x + 1, y, 8, 16, col); gR(g, x, y + 2, 10, 12, col);
+  gR(g, x + 2, y + 3, 6, 3, '#1c2a26'); gR(g, x + 2, y + 12, 6, 2, '#1c2a26');
+  gR(g, x + 2, y + 6, 6, 6, 'rgba(0,0,0,0.18)'); gR(g, x + 2, y + 6, 6, 1, 'rgba(255,255,255,0.2)');
+  gR(g, x + 1, y, 2, 1, '#f6e7b0'); gR(g, x + 7, y, 2, 1, '#f6e7b0');
+  gR(g, x + 1, y + 15, 2, 1, '#b5533c'); gR(g, x + 7, y + 15, 2, 1, '#b5533c');
+}
+function artCarH(g, x, y, col, right) { // 16x10
+  x = Math.round(x); y = Math.round(y);
+  const d = '#111716';
+  gR(g, x + 3, y - 1, 3, 1, d); gR(g, x + 11, y - 1, 3, 1, d);
+  gR(g, x + 3, y + 10, 3, 1, d); gR(g, x + 11, y + 10, 3, 1, d);
+  gR(g, x, y + 1, 16, 8, col); gR(g, x + 2, y, 12, 10, col);
+  gR(g, right ? x + 10 : x + 3, y + 2, 3, 6, '#1c2a26');
+  gR(g, right ? x + 2 : x + 12, y + 2, 2, 6, '#1c2a26');
+  gR(g, x + 6, y + 2, 4, 6, 'rgba(0,0,0,0.18)');
+  const lx = right ? x + 15 : x;
+  gR(g, lx, y + 1, 1, 2, '#f6e7b0'); gR(g, lx, y + 7, 1, 2, '#f6e7b0');
+}
+function artCarSide(g, x, y, col, fr) { // 36x16
+  x = Math.round(x); y = Math.round(y);
+  gR(g, x + 9, y, 18, 2, col); gR(g, x + 7, y + 2, 22, 5, col);
+  gR(g, x + 10, y + 2, 7, 4, '#9fc0b4'); gR(g, x + 19, y + 2, 7, 4, '#9fc0b4');
+  gR(g, x + 1, y + 7, 34, 6, col); gR(g, x, y + 8, 36, 4, col);
+  gR(g, x + 1, y + 7, 34, 1, 'rgba(255,255,255,0.28)');
+  gR(g, x, y + 12, 36, 1, 'rgba(0,0,0,0.3)');
+  gR(g, x + 17, y + 8, 1, 4, 'rgba(0,0,0,0.25)');
+  for (const wx of [x + 5, x + 24]) { gR(g, wx, y + 11, 7, 5, '#111716'); gR(g, wx + 2, y + 13, 3, 1, '#cfcac0'); }
+  gR(g, fr ? x + 34 : x, y + 8, 2, 2, '#f6e7b0');
+  gR(g, fr ? x : x + 34, y + 8, 2, 2, '#b5533c');
+  gR(g, fr ? x + 21 : x + 12, y + 3, 3, 3, '#3a2a20');
+}
+
+// ---------- shop (side view, 124x96) ----------
+function artShop(g, ox, oy, fresh) {
+  const ev = PAL.ever;
+  // roof
+  gR(g, ox - 4, oy, 132, 14, ev); gR(g, ox - 4, oy, 132, 2, '#2c5446');
+  gR(g, ox - 4, oy + 11, 132, 1, PAL.cream); gR(g, ox - 4, oy + 13, 132, 1, '#0f201a');
+  g.drawImage(ART.leaf9, ox + 58, oy + 2);
+  // wall
+  gR(g, ox, oy + 14, 124, 82, fresh ? '#f4efe4' : '#e9e3d6');
+  for (let yy = oy + 20; yy < oy + 72; yy += 6) gR(g, ox, yy, 124, 1, 'rgba(0,0,0,0.04)');
+  // wood band
+  gR(g, ox, oy + 72, 124, 24, PAL.brown);
+  for (let yy = oy + 75; yy < oy + 96; yy += 4) gR(g, ox, yy, 124, 1, '#5c3b2c');
+  gR(g, ox, oy + 72, 124, 1, '#6b4632');
+  // front window with seated people
+  gR(g, ox + 6, oy + 26, 48, 34, '#2a3b35'); gR(g, ox + 8, oy + 28, 44, 30, '#f2d7a6');
+  gR(g, ox + 8, oy + 50, 44, 8, '#d9b47c');
+  for (let i = 0; i < 3; i++) {
+    const px = ox + 12 + i * 14;
+    gR(g, px, oy + 38, 6, 6, '#7a5236'); gR(g, px - 1, oy + 44, 8, 7, i === 1 ? PAL.sage : '#8a4a3a');
+    gR(g, px + 7, oy + 48, 5, 2, PAL.brown);
+    gR(g, px + 8, oy + 45, 3, 3, PAL.cream); gR(g, px + 8, oy + 46, 3, 1, ev);
+  }
+  gR(g, ox + 29, oy + 28, 2, 30, '#2a3b35');
+  // front awning
+  for (let i = 0; i < 13; i++) gR(g, ox + 4 + i * 4, oy + 20, 4, 6, i % 2 ? PAL.cream : ev);
+  // door
+  gR(g, ox + 60, oy + 34, 18, 38, PAL.brown); gR(g, ox + 63, oy + 38, 12, 18, '#cfe3dc');
+  gR(g, ox + 74, oy + 56, 2, 3, PAL.amber);
+  // drive-thru window
+  gR(g, ox + 90, oy + 32, 32, 28, PAL.dark); gR(g, ox + 92, oy + 34, 28, 24, '#f2d7a6');
+  gR(g, ox + 92, oy + 52, 28, 6, '#d9b47c');
+  for (let i = 0; i < 9; i++) gR(g, ox + 88 + i * 4, oy + 26, 4, 6, i % 2 ? PAL.cream : ev);
+  // lamps
+  gR(g, ox + 82, oy + 30, 3, 4, PAL.amber);
+  if (fresh) { gR(g, ox, oy + 14, 124, 2, PAL.amber); gR(g, ox + 2, oy + 64, 4, 8, '#2f6b52'); gR(g, ox + 118, oy + 64, 4, 8, '#2f6b52'); }
+}
+function artKiosk(g, ox, oy) { // 60x56 drive-thru-only store
+  gR(g, ox - 3, oy, 66, 12, PAL.ever); gR(g, ox - 3, oy + 10, 66, 1, PAL.cream);
+  g.drawImage(ART.leaf7, ox + 26, oy + 2);
+  gR(g, ox, oy + 12, 60, 44, '#e9e3d6');
+  gR(g, ox, oy + 42, 60, 14, PAL.brown);
+  gR(g, ox + 34, oy + 18, 22, 18, PAL.dark); gR(g, ox + 36, oy + 20, 18, 14, '#f2d7a6');
+  for (let i = 0; i < 6; i++) gR(g, ox + 32 + i * 4, oy + 14, 4, 4, i % 2 ? PAL.cream : PAL.ever);
+  gR(g, ox + 6, oy + 18, 20, 4, PAL.ever); gR(g, ox + 8, oy + 19, 16, 2, PAL.amber);
+}
+function artRival(g, ox, oy) { // 44x40 fictional rival
+  gR(g, ox - 2, oy, 48, 10, '#8a4a3a'); for (let i = 0; i < 12; i++) gR(g, ox - 2 + i * 4, oy + 8, 4, 3, i % 2 ? PAL.amber : '#8a4a3a');
+  gR(g, ox, oy + 11, 44, 29, '#d7c4a8'); gR(g, ox, oy + 32, 44, 8, '#6b4632');
+  gR(g, ox + 24, oy + 16, 16, 12, PAL.dark); gR(g, ox + 26, oy + 18, 12, 8, '#f2d7a6');
+  gR(g, ox + 4, oy + 14, 18, 12, PAL.amber);
+  artTxt(g, 'RR', ox + 5, oy + 24, PAL.dark, 8);
+}
+
+// ---------- sprites ----------
+function artPeopleSprites(pal) {
+  const out = { down: [], up: [], right: [], left: [] };
+  for (let f = 0; f < 3; f++) {
+    out.down.push(artMk(ART_P8.down.concat(ART_LEGS.front[f]), pal));
+    out.up.push(artMk(ART_P8.up.concat(ART_LEGS.front[f]), pal));
+    const r = artMk(ART_P8.side.concat(ART_LEGS.side[f]), pal);
+    out.right.push(r); out.left.push(artFlip(r));
+  }
+  return out;
+}
+function artFaceMap(long) {
+  const m = ART_FACE.map(r => r.split(''));
+  if (long) {
+    for (let r = 3; r <= 8; r++) { m[r][0] = 'h'; m[r][11] = 'h'; }
+    for (let r = 3; r <= 6; r++) { m[r][1] = 'h'; m[r][10] = 'h'; }
+  }
+  return m.map(r => r.join(''));
+}
+
+function initArt() {
+  ART.leaf9 = artMk(ART_LEAF9, { c: PAL.cream, g: PAL.ever, w: PAL.cream });
+  ART.leaf18 = artMk(ART_LEAF9, { c: PAL.cream, g: PAL.ever, w: PAL.cream }, 2);
+  ART.leaf27 = artMk(ART_LEAF9, { c: PAL.ever, g: PAL.sage, w: PAL.cream }, 3);
+  ART.leaf7 = artMk(ART_LEAF7, { c: PAL.cream, g: PAL.ever, w: PAL.cream });
+  ART.mood = {};
+  for (const k in ART_MOOD) ART.mood[k] = artMk(ART_MOOD[k], { g: ART_MOOD_COL[k], d: PAL.dark }, 2);
+
+  for (const id in PEOPLE) {
+    const P = PEOPLE[id];
+    if (id === 'nar' || P.narr) continue;
+    const pal = { h: P.hair, s: P.skin, e: '#111716', m: '#8a4a3a', j: P.suit, c: P.shirt };
+    const map = artFaceMap(P.long);
+    P.face = artMk(map, pal, 1);
+    P.face2 = artMk(map, pal, 2);
+  }
+  const you = PEOPLE.you || { hair: '#1b1310', skin: '#c98e66', suit: PAL.ever, shirt: PAL.cream };
+  ART.youBack = artMk(ART_BACK, { h: you.hair, s: you.skin, j: you.suit || PAL.ever }, 3);
+  ART.pl = artPeopleSprites({ h: you.hair, s: you.skin, e: '#111716', j: PAL.ever, c: PAL.cream, p: '#23302c', b: '#111716' });
+
+  const bpal = [
+    { h: '#111716', s: '#9c6644' }, { h: '#D39A4E', s: '#f0c9a0' }, { h: '#3b2a20', s: '#c68b62' }, { h: '#2b1d16', s: '#8d5a3b' }
+  ];
+  ART.baristas = bpal.map(b => artMk(ART_BARISTA, { h: b.h, s: b.s, e: '#111716', c: '#111716', A: '#2f6b52' }));
+  ART.customers = [
+    artMk(ART_P8.down, { h: '#6b4632', s: '#e2b48c', e: '#111716', j: '#8a4a3a', c: PAL.cream }),
+    artMk(ART_P8.up, { h: '#111716', s: '#b07850', e: '#111716', j: '#5b7a99', c: PAL.cream }),
+    artMk(ART_P8.side, { h: '#D39A4E', s: '#f0c9a0', e: '#111716', j: PAL.sage, c: PAL.cream })
+  ];
+
+  ART.board = artBoardBg();
+  ART.table = artBoardTable();
+  ART.cafe = artCafeBg();
+  ART.rush = artRushBg();
+  ART.numbers = artNumbersBg();
+}
+
+function faceCanvas(id) { return PEOPLE[id] && PEOPLE[id].face; }
+
+function drinkIcon(i, scale) {
+  scale = scale || 1;
+  const key = i + '_' + scale;
+  if (!ART_DRINK_CACHE[key]) ART_DRINK_CACHE[key] = artMk(ART_DRINKS[i], ART_DRINK_PAL, scale);
+  return ART_DRINK_CACHE[key];
+}
+
+// ---------- BOARDROOM ----------
+function artBoardBg() {
+  const c = artCanvas(W, H), g = c.getContext('2d');
+  gR(g, 0, 0, W, H, PAL.ever);
+  for (let x = 0; x < W; x += 40) { gR(g, x, 0, 1, 86, '#183129'); gR(g, x + 1, 0, 1, 86, '#24463b'); }
+  gR(g, 0, 86, W, 6, PAL.brown); gR(g, 0, 86, W, 1, '#6b4632');
+  gR(g, 0, 92, W, 88, '#2a1c15');
+  for (let y = 96; y < H; y += 8) gR(g, 0, y, W, 1, '#231711');
+  // window
+  gR(g, 7, 5, 130, 72, '#2d1c14');
+  const bands = ['#0e1715', '#122019', '#16281f', '#1b3026'];
+  bands.forEach((col, i) => gR(g, 10, 8 + i * 17, 124, 17, col));
+  gR(g, 112, 14, 8, 8, PAL.cream); gR(g, 112, 14, 3, 3, '#d9d6cc');
+  for (let i = 0; i < 14; i++) gR(g, 10 + Math.floor(hsh(i, 1, 7) * 120), 9 + Math.floor(hsh(i, 2, 7) * 26), 1, 1, '#9fb5ab');
+  ART.skyWins = [];
+  let bx = 10, i = 0;
+  while (bx < 134) {
+    const bw = Math.min(10 + Math.floor(hsh(i, 3, 1) * 14), 134 - bx);
+    const bh = 16 + Math.floor(hsh(i, 4, 1) * 40);
+    const top = 74 - bh;
+    gR(g, bx, top, bw, bh, i % 2 ? '#0a100e' : '#0f1815');
+    if (i % 3 === 0 && bw > 6) gR(g, bx + Math.floor(bw / 2), top - 4, 1, 4, '#0f1815');
+    for (let wy = top + 3; wy < 72; wy += 5) for (let wx = bx + 2; wx < bx + bw - 2; wx += 4) {
+      ART.skyWins.push({ x: wx, y: wy, k: ART.skyWins.length });
+    }
+    bx += bw + 1; i++;
+  }
+  gR(g, 71, 8, 2, 66, '#2d1c14'); gR(g, 10, 40, 124, 2, '#2d1c14');
+  gR(g, 5, 76, 134, 3, '#3a281e');
+  // screen
+  gR(g, 186, 3, 128, 3, '#111716');
+  gR(g, 188, 5, 124, 72, '#2d2a26'); gR(g, 191, 8, 118, 66, PAL.cream);
+  // logo
+  g.drawImage(ART.leaf18, 153, 28);
+  // plant
+  gR(g, 140, 70, 10, 16, PAL.brown); gR(g, 136, 58, 18, 14, '#2f6b52'); gR(g, 140, 54, 10, 6, '#3d7c62');
+  return c;
+}
+function artBoardTable() {
+  const c = artCanvas(W, H), g = c.getContext('2d');
+  gR(g, 8, 102, 304, 4, '#6b4632'); gR(g, 8, 102, 304, 1, '#8a5a3c');
+  gR(g, 8, 106, 304, 18, PAL.brown); gR(g, 8, 114, 304, 1, '#3d271d');
+  gR(g, 8, 124, 304, 3, '#2d1c14');
+  gR(g, 22, 127, 6, 30, '#3a251b'); gR(g, 292, 127, 6, 30, '#3a251b');
+  for (const id of ['ops', 'cfo', 'chair', 'brand', 'risk']) {
+    const P = PEOPLE[id]; if (!P) continue;
+    const x = P.x;
+    gR(g, x - 11, 103, 12, 2, '#e9e3d6');
+    gR(g, x + 9, 95, 7, 1, '#d6d0c2');
+    gR(g, x + 10, 96, 5, 7, PAL.cream); gR(g, x + 10, 99, 5, 2, PAL.ever);
+  }
+  return c;
+}
+function artSlide(t) {
+  const x0 = 191, y0 = 8, w = 118, h = 66, ink = PAL.ever;
+  const mode = S.slideMode || 'logo';
+  gR(cx, x0, y0, w, 6, ink);
+  if (mode === 'logo') {
+    cx.drawImage(ART.leaf27, x0 + 46, y0 + 20);
+  } else if (mode === 'facts') {
+    const vals = [0.85, 0.5, 0.95];
+    const cols = [PAL.sage, PAL.amber, '#8a4a3a'];
+    for (let i = 0; i < 3; i++) {
+      const yy = y0 + 14 + i * 17;
+      gR(cx, x0 + 6, yy, 10, 10, cols[i]);
+      const grow = Math.min(1, ((t * 0.6) % 4) / 1.2);
+      gR(cx, x0 + 22, yy + 2, Math.round(84 * vals[i] * grow), 6, ink);
+    }
+  } else if (mode === 'forces') {
+    const cxp = x0 + 59, cyp = y0 + 38;
+    const pts = [];
+    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; pts.push([cxp + Math.round(Math.cos(a) * 22), cyp + Math.round(Math.sin(a) * 22)]); }
+    for (const p of pts) for (let s = 0; s <= 10; s++) gR(cx, cxp + (p[0] - cxp) * s / 10, cyp + (p[1] - cyp) * s / 10, 1, 1, PAL.sage);
+    pts.forEach((p, i) => gR(cx, p[0] - 3, p[1] - 3, 7, 7, i < 3 || (Math.floor(t * 2) % 5 === i) ? PAL.amber : PAL.sage));
+    gR(cx, cxp - 4, cyp - 4, 9, 9, '#C8573E');
+  } else if (mode === 'cards') {
+    for (let i = 0; i < 7; i++) {
+      const cxx = x0 + 6 + (i % 4) * 28, cyy = y0 + 12 + Math.floor(i / 4) * 27;
+      const real = i === 0 || i === 2 || i === 5;
+      gR(cx, cxx, cyy, 22, 22, real ? PAL.sage : '#d6d0c2');
+      gR(cx, cxx + 3, cyy + 4, 16, 2, real ? PAL.cream : '#9a9a90');
+      gR(cx, cxx + 3, cyy + 8, 12, 2, real ? PAL.cream : '#9a9a90');
+    }
+  } else if (mode === 'calc') {
+    const hs = [40, 42, 41];
+    for (let i = 0; i < 3; i++) gR(cx, x0 + 18 + i * 32, y0 + 62 - hs[i], 20, hs[i], i === 1 ? PAL.amber : PAL.sage);
+    gR(cx, x0 + 8, y0 + 62, 102, 1, ink);
+  } else if (mode === 'vote') {
+    const pts = [[0, 6], [1, 7], [2, 8], [3, 9], [4, 8], [5, 7], [6, 6], [7, 5], [8, 4], [9, 3], [10, 2], [11, 1], [12, 0]];
+    for (const p of pts) gR(cx, x0 + 40 + p[0] * 3, y0 + 24 + p[1] * 3, 4, 4, PAL.sage);
+  }
+}
+function artDrawBoard(t) {
+  cx.drawImage(ART.board, 0, 0);
+  // twinkling city windows
+  for (const wdw of ART.skyWins) {
+    const v = hsh(wdw.k, Math.floor(t * 0.5 + wdw.k * 0.37), 5);
+    if (v > 0.62) gR(cx, wdw.x, wdw.y, 2, 2, v > 0.93 ? PAL.cream : PAL.amber);
+  }
+  artSlide(t);
+  for (const id of ['ops', 'cfo', 'chair', 'brand', 'risk']) {
+    const P = PEOPLE[id]; if (!P || !P.face2) continue;
+    const x = P.x;
+    gR(cx, x - 14, 76, 28, 28, '#3a2318'); gR(cx, x - 14, 76, 28, 2, '#5a3a2b');
+    const speaking = S.speaker === id;
+    const bob = speaking && (Math.floor(t * 6) % 2) ? -1 : 0;
+    cx.drawImage(P.face2, x - 12, 80 + bob);
+    let m = 'neutral';
+    try { m = moodOf(id) || 'neutral'; } catch (e) { }
+    if (ART.mood[m]) cx.drawImage(ART.mood[m], x - 7, 62);
+    if (speaking) {
+      gR(cx, x + 9, 53, 17, 9, PAL.cream); gR(cx, x + 9, 62, 3, 2, PAL.cream);
+      const n = Math.floor(t * 4) % 4;
+      for (let k = 0; k < 3; k++) if (n > k) gR(cx, x + 12 + k * 4, 57, 2, 2, PAL.dark);
+    }
+    const v = S.votes ? S.votes[id] : undefined;
+    if (v !== undefined) {
+      gR(cx, x - 15, 41, 30, 15, PAL.cream);
+      gR(cx, x - 14, 42, 28, 13, v ? PAL.sage : '#C8573E');
+      gR(cx, x - 1, 56, 2, 5, PAL.cream);
+      artTxt(cx, v ? 'YES' : 'NO', x - (v ? 11 : 7), 52, PAL.cream, 7);
+    }
+  }
+  cx.drawImage(ART.table, 0, 0);
+  cx.drawImage(ART.youBack, 142, 146);
+}
+
+// ---------- CAFE (top-down) ----------
+function lanePos(s) {
+  if (s <= 100) return { x: 236, y: 36 + s, dir: 'v' };
+  return { x: 236 - (s - 100), y: 136, dir: 'h' };
+}
+function artCafeBg() {
+  const c = artCanvas(W, H), g = c.getContext('2d');
+  // grass
+  gR(g, 0, 0, W, H, '#3f6b58');
+  for (let i = 0; i < 160; i++) gR(g, Math.floor(hsh(i, 9, 2) * W), Math.floor(hsh(i, 8, 2) * H), 1, 2, '#4a7a64');
+  // parking
+  gR(g, 0, 144, W, 32, '#33393a');
+  for (const cc of [3, 5, 7, 9, 15, 17, 19, 21, 23, 25, 35, 37]) gR(g, cc * 8 - 2, 148, 1, 26, '#cfcac0');
+  gR(g, 0, 176, W, 4, '#b9b2a3');
+  // lanes
+  gR(g, 224, 0, 24, 144, '#2b302f'); gR(g, 0, 128, 248, 16, '#2b302f');
+  for (let y = 4; y < 124; y += 12) { gR(g, 223, y, 1, 6, PAL.amber); gR(g, 248, y, 1, 6, PAL.amber); }
+  for (let x = 4; x < 224; x += 12) gR(g, x, 144, 6, 1, PAL.amber);
+  // crosswalk at door
+  for (let x = 98; x < 120; x += 5) gR(g, x, 129, 3, 14, '#cfcac0');
+  // sidewalk
+  gR(g, 0, 120, 224, 8, '#b9b2a3'); gR(g, 216, 8, 8, 120, '#b9b2a3');
+  for (let x = 0; x < 224; x += 12) gR(g, x, 120, 1, 8, '#a59e8f');
+  // floor
+  gR(g, 16, 24, 192, 88, '#8a5a3c');
+  for (let y = 24; y < 112; y += 4) {
+    gR(g, 16, y, 192, 1, '#7a4f34');
+    const off = (y / 4) % 3 * 8;
+    for (let x = 16 + off; x < 208; x += 24) gR(g, x, y, 1, 4, '#6e4630');
+  }
+  gR(g, 16, 24, 192, 8, '#5e3d2a');
+  // walls
+  gR(g, 8, 8, 208, 16, '#e9e3d6'); gR(g, 8, 8, 208, 3, PAL.ever); gR(g, 8, 22, 208, 2, '#cfc6b4');
+  gR(g, 8, 8, 8, 112, '#d8d0c0'); gR(g, 208, 8, 8, 112, '#d8d0c0');
+  gR(g, 8, 112, 88, 8, '#d8d0c0'); gR(g, 120, 112, 96, 8, '#d8d0c0');
+  gR(g, 96, 112, 24, 8, '#4A2F23'); gR(g, 98, 114, 20, 4, '#5c3b2c');
+  // menu board
+  gR(g, 40, 11, 112, 11, PAL.dark); gR(g, 40, 11, 112, 1, PAL.brown);
+  for (let i = 0; i < 4; i++) {
+    const mx = 44 + i * 27;
+    gR(g, mx, 13, 20, 1, PAL.amber);
+    gR(g, mx, 16, 16, 1, PAL.cream); gR(g, mx, 19, 12, 1, PAL.cream);
+  }
+  g.drawImage(ART.leaf9, 162, 12);
+  gR(g, 176, 13, 24, 7, PAL.ever); gR(g, 178, 15, 20, 3, PAL.amber);
+  // drive-thru window in right wall
+  gR(g, 208, 28, 8, 16, '#9fc0b4'); gR(g, 208, 35, 8, 1, '#6f938a');
+  // counter
+  gR(g, 16, 32, 192, 12, '#e4ddcf'); gR(g, 16, 32, 192, 1, '#f4efe4');
+  gR(g, 16, 44, 192, 4, PAL.brown);
+  for (let x = 24; x < 208; x += 16) gR(g, x, 44, 1, 4, '#3d271d');
+  // pastry case
+  gR(g, 70, 33, 22, 9, '#cfe3dc'); for (let i = 0; i < 4; i++) gR(g, 72 + i * 5, 37, 3, 3, i % 2 ? PAL.amber : '#b07850');
+  // register
+  gR(g, 124, 34, 10, 7, '#2b302f'); gR(g, 125, 35, 8, 3, '#7fb89a');
+  // espresso machines
+  for (const ex of [36, 100]) { gR(g, ex, 33, 16, 8, '#8d938f'); gR(g, ex, 33, 16, 2, '#b8bdb9'); gR(g, ex + 3, 41, 2, 1, PAL.dark); gR(g, ex + 10, 41, 2, 1, PAL.dark); }
+  // cups on counter
+  for (const ux of [58, 62, 140, 146, 152]) { gR(g, ux, 36, 3, 4, PAL.cream); gR(g, ux, 37, 3, 1, PAL.ever); }
+  // drive-thru station
+  gR(g, 168, 32, 40, 12, '#d9cba9'); gR(g, 168, 32, 40, 1, PAL.amber);
+  gR(g, 172, 34, 8, 6, '#2b302f'); gR(g, 173, 35, 6, 3, PAL.amber);
+  for (const ux of [186, 190, 194]) { gR(g, ux, 35, 3, 4, PAL.cream); gR(g, ux, 36, 3, 1, PAL.ever); }
+  // tables
+  const table = (tx, ty) => {
+    const x = tx * 8, y = ty * 8;
+    gR(g, x + 6, y - 1, 4, 3, PAL.sage); gR(g, x + 6, y + 14, 4, 3, PAL.sage);
+    gR(g, x - 1, y + 6, 3, 4, PAL.sage); gR(g, x + 14, y + 6, 3, 4, PAL.sage);
+    gR(g, x + 2, y + 2, 12, 12, '#a06b45'); gR(g, x + 2, y + 2, 12, 1, '#c08a5e'); gR(g, x + 2, y + 13, 12, 1, '#6e4630');
+  };
+  table(5, 8); table(9, 8); table(7, 11); table(18, 8);
+  gR(g, 47, 70, 3, 4, PAL.cream); gR(g, 47, 71, 3, 1, PAL.ever);
+  gR(g, 62, 94, 3, 4, PAL.cream); gR(g, 62, 95, 3, 1, PAL.ever);
+  // laptop body
+  gR(g, 149, 68, 8, 6, '#8d938f'); gR(g, 149, 74, 8, 2, '#b8bdb9');
+  // kiosk stand
+  gR(g, 137, 96, 6, 8, '#2b302f'); gR(g, 136, 94, 8, 4, '#3a3f3c');
+  // corkboard
+  gR(g, 9, 48, 6, 24, '#b98b5a'); gR(g, 8, 47, 8, 1, PAL.brown); gR(g, 8, 72, 8, 1, PAL.brown);
+  const notes = [PAL.amber, PAL.cream, '#7fb89a', '#e6b8a2', PAL.cream, PAL.amber];
+  notes.forEach((nc, i) => gR(g, 10 + (i % 2) * 2, 50 + i * 3 + (i % 2), 3, 3, nc));
+  // renovation poster
+  gR(g, 9, 88, 6, 16, PAL.amber); gR(g, 10, 90, 4, 5, PAL.cream); gR(g, 10, 97, 4, 1, PAL.dark); gR(g, 10, 99, 4, 1, PAL.dark);
+  // plants
+  for (const [px, py] of [[17, 104], [199, 104], [17, 25]]) { gR(g, px, py, 7, 7, '#2f6b52'); gR(g, px + 2, py + 1, 3, 3, '#3d7c62'); }
+  // tree
+  gR(g, 278, 36, 4, 8, PAL.brown);
+  gR(g, 270, 20, 20, 18, '#2a5a44'); gR(g, 272, 18, 16, 22, '#2a5a44'); gR(g, 274, 21, 8, 6, '#3d7c62');
+  // sign pylon
+  gR(g, 267, 80, 2, 10, '#6b6f6c');
+  gR(g, 261, 68, 14, 13, PAL.ever); gR(g, 261, 68, 14, 1, PAL.cream);
+  g.drawImage(ART.leaf7, 265, 71);
+  // parked cars
+  const pc = [[3, '#5b7a99'], [7, '#F4F3EF'], [15, '#8a4a3a'], [19, '#9a9a90'], [23, '#4F7F6C']];
+  for (const [col, color] of pc) artCarV(g, col * 8 + 3, 156, color);
+  // player's car
+  artCarV(g, 283, 156, PAL.amber);
+  return c;
+}
+function artDrawCafe(t) {
+  cx.drawImage(ART.cafe, 0, 0);
+  // baristas behind counter
+  const bxs = [44, 92, 140, 184];
+  bxs.forEach((bx, i) => {
+    const bob = Math.floor(t * 2 + i * 0.7) % 2;
+    cx.drawImage(ART.baristas[i % ART.baristas.length], bx, 23 + bob);
+  });
+  // steam
+  for (const ex of [40, 104]) for (let k = 0; k < 3; k++) {
+    const ph = (t * 0.8 + k / 3) % 1;
+    gR(cx, ex + 4 + Math.round(Math.sin(ph * 6 + k) * 2), 31 - Math.round(ph * 8), 1, 1, 'rgba(244,243,239,' + (0.8 - ph * 0.8).toFixed(2) + ')');
+  }
+  // seated customers
+  const sip = Math.floor(t * 0.8) % 3 === 0 ? -1 : 0;
+  cx.drawImage(ART.customers[0], 44, 54 + sip);
+  cx.drawImage(ART.customers[1], 76, 81);
+  cx.drawImage(ART.customers[2], 48, 88 + (sip ? 0 : -1));
+  // laptop glow + kiosk screen
+  const glow = 0.55 + 0.25 * Math.sin(t * 3);
+  gR(cx, 150, 69, 6, 4, 'rgba(159,192,180,' + glow.toFixed(2) + ')');
+  gR(cx, 137, 95, 6, 2, (Math.floor(t * 2) % 2) ? '#7fb89a' : '#9fd4b8');
+  // queue cars
+  if (typeof LANE !== 'undefined' && LANE.cars) {
+    for (const c of LANE.cars) {
+      const p = lanePos(c.s);
+      if (p.dir === 'v') artCarV(cx, p.x - 5, p.y - 8, c.col || PAL.sage);
+      else artCarH(cx, p.x - 8, p.y - 5, c.col || PAL.sage, true);
+    }
+  }
+  // your car highlight
+  let n = 0; try { n = evCount(); } catch (e) { }
+  if (n >= 3) {
+    const on = Math.floor(t * 3) % 2;
+    const col = on ? PAL.amber : PAL.cream;
+    gR(cx, 280, 153, 16, 1, col); gR(cx, 280, 174, 16, 1, col); gR(cx, 280, 153, 1, 22, col); gR(cx, 295, 153, 1, 22, col);
+    const by = 142 + Math.round(Math.sin(t * 5) * 2);
+    gR(cx, 285, by, 6, 2, PAL.amber); gR(cx, 286, by + 2, 4, 1, PAL.amber); gR(cx, 287, by + 3, 2, 1, PAL.amber);
+  }
+  // hotspot markers
+  if (typeof HOTS !== 'undefined') {
+    for (const h of HOTS) {
+      if (h.id === 'car') continue;
+      if (!h.ev && h.id !== 'poster') continue;
+      const done = S.evidence && S.evidence[h.id];
+      if (!done) {
+        const bob = Math.round(Math.sin(t * 5 + h.x) * 2);
+        const x = h.x - 3, y = h.y - 18 + bob;
+        gR(cx, x - 1, y - 1, 9, 11, PAL.dark);
+        gR(cx, x, y, 7, 9, h.ev ? PAL.amber : PAL.cream);
+        gR(cx, x + 3, y + 1, 1, 5, PAL.dark); gR(cx, x + 3, y + 7, 1, 1, PAL.dark);
+      } else {
+        const x = h.x - 3, y = h.y - 16;
+        gR(cx, x, y, 7, 7, PAL.sage);
+        gR(cx, x + 1, y + 3, 1, 1, PAL.cream); gR(cx, x + 2, y + 4, 1, 1, PAL.cream);
+        gR(cx, x + 3, y + 3, 1, 1, PAL.cream); gR(cx, x + 4, y + 2, 1, 1, PAL.cream); gR(cx, x + 5, y + 1, 1, 1, PAL.cream);
+      }
+    }
+  }
+  // player
+  if (typeof CAFE !== 'undefined' && ART.pl) {
+    const dir = ART.pl[CAFE.dir] ? CAFE.dir : 'down';
+    const fr = CAFE.walk > 0 ? [0, 1, 0, 2][Math.floor(CAFE.walk * 8) % 4] : 0;
+    gR(cx, Math.round(CAFE.px - 3), Math.round(CAFE.py - 1), 6, 2, 'rgba(0,0,0,0.25)');
+    cx.drawImage(ART.pl[dir][fr], Math.round(CAFE.px - 4), Math.round(CAFE.py - 12));
+  }
+}
+
+// ---------- RUSH (side view) ----------
+function artSky(g, bands, y0, h) {
+  const bh = Math.ceil(h / bands.length);
+  bands.forEach((col, i) => gR(g, 0, y0 + i * bh, W, bh, col));
+}
+function artRushBg() {
+  const c = artCanvas(W, H), g = c.getContext('2d');
+  artSky(g, ['#6a8c84', '#8fae9f', '#c9c2a0', '#e8c58e', '#D39A4E'], 0, 92);
+  gR(g, 240, 60, 14, 14, '#f6e7b0'); gR(g, 238, 64, 18, 6, '#f6e7b0');
+  // far houses
+  for (let i = 0; i < 10; i++) {
+    const hx = 120 + i * 22, hh = 10 + Math.floor(hsh(i, 6, 3) * 10);
+    gR(g, hx, 88 - hh, 18, hh, '#4f6f62'); gR(g, hx + 2, 86 - hh, 14, 3, '#456356');
+  }
+  gR(g, 0, 84, W, 6, '#3f6b58');
+  // asphalt
+  gR(g, 124, 88, 196, 50, '#2b302f'); gR(g, 0, 118, 124, 20, '#2b302f');
+  for (let x = 128; x < W; x += 14) gR(g, x, 110, 8, 1, '#cfcac0');
+  gR(g, 0, 138, W, 3, '#b9b2a3'); gR(g, 0, 141, W, 39, '#3f6b58');
+  for (let i = 0; i < 60; i++) gR(g, Math.floor(hsh(i, 2, 9) * W), 142 + Math.floor(hsh(i, 3, 9) * 37), 1, 2, '#4a7a64');
+  // menu speaker post
+  gR(g, 300, 120, 3, 18, '#6b6f6c');
+  artShop(g, 0, 22, false);
+  return c;
+}
+function artDrawRush(t) {
+  cx.save();
+  if (typeof RUSH !== 'undefined' && RUSH.shake > 0) {
+    cx.translate(Math.round((Math.random() - 0.5) * 4), Math.round((Math.random() - 0.5) * 3));
+  }
+  cx.drawImage(ART.rush, 0, 0);
+  // barista at window
+  const lean = Math.floor(t * 3) % 2;
+  cx.drawImage(ART.baristas[0], 100 + lean, 62);
+  gR(cx, 92, 74, 28, 2, '#d9b47c');
+  if (typeof RUSH !== 'undefined' && RUSH.cars) {
+    const cars = RUSH.cars.slice().sort((a, b) => a.y - b.y);
+    for (const c of cars) artCarSide(cx, c.x, c.y, c.col || PAL.sage, !!c.fr);
+    const front = RUSH.cars.find(c => !c.leaving && c.x < 170);
+    if (front && front.order && front.order.length) {
+      const n = front.order.length;
+      const bw = 6 + n * 22, bh = 26;
+      const bx = Math.round(front.x + 2), by = Math.round(front.y - 32);
+      gR(cx, bx - 1, by - 1, bw + 2, bh + 2, PAL.dark);
+      gR(cx, bx, by, bw, bh, PAL.cream);
+      gR(cx, bx + 8, by + bh, 5, 3, PAL.cream); gR(cx, bx + 9, by + bh + 3, 3, 2, PAL.cream);
+      front.order.forEach((di, k) => {
+        const ix = bx + 4 + k * 22, iy = by + 3;
+        cx.drawImage(drinkIcon(di, 2), ix, iy);
+        if (k < (front.filled || 0)) {
+          gR(cx, ix, iy, 20, 20, 'rgba(79,127,108,0.55)');
+          const ck = [[4, 10], [6, 12], [8, 14], [10, 12], [12, 10], [14, 8], [16, 6]];
+          for (const p of ck) gR(cx, ix + p[0], iy + p[1], 2, 2, PAL.cream);
+        }
+      });
+    }
+  }
+  cx.restore();
+}
+
+// ---------- NUMBERS ROOM ----------
+function artNumbersBg() {
+  const c = artCanvas(W, H), g = c.getContext('2d');
+  gR(g, 0, 0, W, H, '#0e1513');
+  for (let x = 0; x < W; x += 40) gR(g, x, 0, 1, 118, '#131d1a');
+  gR(g, 0, 118, W, 2, PAL.ever); gR(g, 0, 120, W, 60, '#101a17');
+  for (let x = 0; x < W; x += 16) gR(g, x, 120, 1, 60, '#18231f');
+  for (let y = 124; y < H; y += 10) gR(g, 0, y, W, 1, '#18231f');
+  for (const sx of [8, 262]) {
+    gR(g, sx, 18, 50, 100, PAL.brown);
+    for (let k = 0; k < 4; k++) {
+      gR(g, sx + 2, 20 + k * 24, 46, 2, '#2d1c14');
+      for (let b = 0; b < 8; b++) {
+        const bh = 18 - (b % 3) * 2;
+        gR(g, sx + 4 + b * 5, 22 + k * 24 + (20 - bh), 4, bh, [PAL.sage, PAL.amber, PAL.cream, PAL.ever, '#8a4a3a'][(b + k) % 5]);
+      }
+    }
+  }
+  // terminal
+  gR(g, 82, 12, 156, 108, '#2a2f2d'); gR(g, 82, 12, 156, 2, '#454b48');
+  gR(g, 88, 18, 144, 78, '#0b1a14');
+  gR(g, 82, 100, 156, 20, '#3a3f3c');
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 13; k++) gR(g, 88 + k * 11, 103 + r * 8, 9, 6, k === 12 && r === 1 ? PAL.amber : '#555b57');
+  // lamp
+  gR(g, 248, 104, 18, 3, '#3a3f3c'); gR(g, 255, 84, 2, 20, '#3a3f3c'); gR(g, 249, 78, 14, 7, PAL.amber);
+  return c;
+}
+function artDrawNumbers(t) {
+  cx.drawImage(ART.numbers, 0, 0);
+  for (let c = 0; c < 17; c++) for (let r = 0; r < 9; r++) {
+    const v = hsh(c, r + Math.floor(t * 4 + c * 0.7), 3);
+    if (v > 0.45) gR(cx, 92 + c * 8, 22 + r * 8, 5, 5, v > 0.86 ? PAL.amber : '#2f6b52');
+  }
+  if (Math.floor(t * 2) % 2) gR(cx, 220, 86, 6, 2, PAL.cream);
+  cx.fillStyle = 'rgba(211,154,78,0.08)';
+  cx.beginPath(); cx.moveTo(249, 85); cx.lineTo(263, 85); cx.lineTo(290, 120); cx.lineTo(222, 120); cx.closePath(); cx.fill();
+}
+
+// ---------- TITLE ----------
+function artDrawTitle(t) {
+  artSky(cx, ['#1b3026', '#2d4a3f', '#6a6a52', '#b07a4a', '#D39A4E'], 0, 120);
+  gR(cx, 268, 96, 22, 22, '#f6e7b0'); gR(cx, 264, 102, 30, 10, '#f6e7b0');
+  for (let i = 0; i < 20; i++) {
+    const v = hsh(i, Math.floor(t * 0.7 + i), 11);
+    if (v > 0.4) gR(cx, Math.floor(hsh(i, 1, 11) * W), Math.floor(hsh(i, 2, 11) * 50), 1, 1, PAL.cream);
+  }
+  for (let i = 0; i < 15; i++) {
+    const hx = i * 22, hh = 8 + Math.floor(hsh(i, 6, 4) * 12);
+    gR(cx, hx, 118 - hh, 18, hh, '#2f4a40');
+  }
+  gR(cx, 0, 116, W, 26, '#3f6b58');
+  artShop(cx, 184, 46, false);
+  cx.drawImage(ART.baristas[1], 284, 84);
+  gR(cx, 0, 142, W, 26, '#2b302f'); gR(cx, 0, 168, W, 12, '#3f6b58');
+  for (let x = 0; x < W; x += 14) gR(cx, x, 155, 8, 1, '#cfcac0');
+  const off = (t * 8) % 42;
+  for (let i = 0; i < 9; i++) {
+    const x = Math.round(-40 + i * 42 + off);
+    if (x < 320) artCarSide(cx, x, 144, ART_CAR_COLS[i % ART_CAR_COLS.length], true);
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = Math.round(300 - i * 42 - off);
+    artCarSide(cx, x, 126, ART_CAR_COLS[(i + 3) % ART_CAR_COLS.length], false);
+  }
+}
+
+// ---------- ENDINGS ----------
+function artDrawEnding(t) {
+  const lt = t - ART.t0;
+  const e = S.ending || 'two';
+  const skies = {
+    cafe: ['#2a1f24', '#3f2a2a', '#5a3a2c', '#8a5a34', '#D39A4E'],
+    two: ['#7fa89a', '#9cc5b5', '#b7d6c7', '#d7e8dc', '#F4F3EF'],
+    fix: ['#2a3b4a', '#4a4f5c', '#7a6a5a', '#b07a5a', '#D39A4E']
+  };
+  artSky(cx, skies[e] || skies.two, 0, 128);
+  for (let i = 0; i < 16; i++) {
+    const hx = i * 22, hh = 8 + Math.floor(hsh(i, 5, 8) * 12);
+    gR(cx, hx, 128 - hh, 18, hh, e === 'two' ? '#6f9a88' : '#2f4a40');
+  }
+  gR(cx, 0, 128, W, 12, '#3f6b58');
+  gR(cx, 0, 140, W, 22, '#2b302f'); gR(cx, 0, 162, W, 18, '#3f6b58');
+  for (let x = 0; x < W; x += 14) gR(cx, x, 151, 8, 1, '#cfcac0');
+
+  if (e === 'cafe') {
+    artShop(cx, 98, 44, false);
+    const spots = [[6, 100], [232, 100], [276, 100], [52, 100]];
+    spots.forEach((p, i) => {
+      const appear = lt - 0.6 - i * 0.9;
+      if (appear <= 0) return;
+      const rise = Math.min(1, appear * 2.5);
+      const oy = p[1] + Math.round((1 - rise) * 40);
+      cx.save(); cx.beginPath(); cx.rect(0, 0, W, 140); cx.clip();
+      artRival(cx, p[0], oy);
+      cx.restore();
+      if (rise >= 1) for (let k = 0; k < 2; k++) artCarSide(cx, p[0] + 10 + k * 38 - (i % 2 ? 76 : 0), 146, ART_CAR_COLS[(i + k) % ART_CAR_COLS.length], i % 2 === 1);
+    });
+  } else if (e === 'two') {
+    artShop(cx, 24, 44, false);
+    artKiosk(cx, 200, 84);
+    const off = (lt * 10) % 40;
+    for (let i = 0; i < 3; i++) artCarSide(cx, Math.round(214 + i * 40 - off + 40), 128, ART_CAR_COLS[i], false);
+    for (let i = 0; i < 70; i++) {
+      const fx = Math.floor(hsh(i, 1, 21) * W);
+      const sp = 14 + hsh(i, 2, 21) * 22;
+      const fy = Math.floor((hsh(i, 3, 21) * 180 + lt * sp) % 190) - 10;
+      const sway = Math.round(Math.sin(lt * 3 + i) * 2);
+      gR(cx, fx + sway, fy, 2, 2, [PAL.amber, PAL.cream, PAL.sage, PAL.ever][i % 4]);
+    }
+  } else {
+    artShop(cx, 98, 44, true);
+    for (let i = 0; i < 14; i++) {
+      const sx = 92 + Math.floor(hsh(i, 1, 31) * 138), sy = 40 + Math.floor(hsh(i, 2, 31) * 90);
+      const ph = (lt * 1.5 + hsh(i, 3, 31) * 4) % 2;
+      if (ph < 1) {
+        const s = ph < 0.5 ? 1 : 2;
+        gR(cx, sx, sy - s, 1, s * 2 + 1, PAL.cream); gR(cx, sx - s, sy, s * 2 + 1, 1, PAL.cream);
+      }
+    }
+    const by = 10 + Math.round(Math.sin(lt * 2) * 3);
+    gR(cx, 139, by - 1, 42, 30, PAL.dark); gR(cx, 140, by, 40, 28, PAL.amber);
+    artTxt(cx, '?', 153, by + 22, PAL.dark, 16);
+    gR(cx, 159, by + 29, 2, 6, PAL.dark);
+  }
+}
+
+// ---------- dispatcher ----------
+function drawScene(name, t) {
+  if (name !== ART.scene) { ART.scene = name; ART.t0 = t; }
+  switch (name) {
+    case 'title': artDrawTitle(t); break;
+    case 'board': artDrawBoard(t); break;
+    case 'cafe': artDrawCafe(t); break;
+    case 'rush': artDrawRush(t); break;
+    case 'numbers': artDrawNumbers(t); break;
+    case 'ending': artDrawEnding(t); break;
+    default: gR(cx, 0, 0, W, H, PAL.dark);
+  }
+}
+
+// ===================== AUDIO =====================
+const AU = { ctx: null, master: null, mus: null, fx: null, noise: null, track: null, next: 0, step: 0, muted: false, paused: false, timer: null };
+const AU_NOTE_CACHE = {};
+function auNote(n) {
+  if (AU_NOTE_CACHE[n]) return AU_NOTE_CACHE[n];
+  const m = /^([A-G])(#?)(\d)$/.exec(n);
+  if (!m) return 0;
+  const idx = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
+  const midi = (parseInt(m[3], 10) + 1) * 12 + idx;
+  return (AU_NOTE_CACHE[n] = 440 * Math.pow(2, (midi - 69) / 12));
+}
+const AU_TRACKS = {
+  board: {
+    bpm: 96, type: 'square', lv: 0.05, hat: false,
+    lead: ['A4', '-', 'C5', 'E5', 'D5', '-', 'C5', '-', 'B4', '-', 'G4', 'B4', 'A4', '-', '-', '-', 'F4', '-', 'A4', 'C5', 'B4', '-', 'A4', '-', 'G#4', '-', 'B4', '-', 'A4', '-', '-', '-'],
+    bass: ['A2', '-', 'A2', '-', 'E2', '-', 'E2', '-', 'G2', '-', 'G2', '-', 'A2', '-', 'E2', '-', 'F2', '-', 'F2', '-', 'D2', '-', 'D2', '-', 'E2', '-', 'E2', '-', 'A2', '-', 'A2', '-']
+  },
+  cafe: {
+    bpm: 128, type: 'square', lv: 0.06, hat: true,
+    lead: ['C5', 'E5', 'G5', 'E5', 'A5', '-', 'G5', '-', 'F5', 'A5', 'G5', 'E5', 'D5', '-', '-', '-', 'E5', 'G5', 'C6', 'G5', 'A5', '-', 'F5', '-', 'D5', 'F5', 'E5', 'C5', 'C5', '-', '-', '-'],
+    bass: ['C3', '-', 'G2', '-', 'A2', '-', 'E2', '-', 'F2', '-', 'C3', '-', 'G2', '-', 'G2', '-', 'C3', '-', 'G2', '-', 'F2', '-', 'A2', '-', 'G2', '-', 'G2', '-', 'C3', '-', 'C3', '-']
+  },
+  rush: {
+    bpm: 152, type: 'square', lv: 0.05, hat: true,
+    lead: ['E5', 'G5', 'B5', 'G5', 'E5', 'G5', 'B5', 'G5', 'D5', 'F#5', 'A5', 'F#5', 'D5', 'F#5', 'A5', 'F#5', 'C5', 'E5', 'G5', 'E5', 'C5', 'E5', 'G5', 'E5', 'B4', 'D#5', 'F#5', 'D#5', 'B4', 'D#5', 'F#5', 'B5'],
+    bass: ['E2', '-', 'E3', '-', 'E2', '-', 'E3', '-', 'D2', '-', 'D3', '-', 'D2', '-', 'D3', '-', 'C2', '-', 'C3', '-', 'C2', '-', 'C3', '-', 'B1', '-', 'B2', '-', 'B1', '-', 'B2', '-']
+  },
+  end: {
+    bpm: 112, type: 'square', lv: 0.06, hat: true,
+    lead: ['C5', '-', 'E5', 'G5', 'C6', '-', 'G5', '-', 'A5', '-', 'F5', 'A5', 'G5', '-', '-', '-', 'E5', '-', 'G5', 'C6', 'D6', '-', 'C6', '-', 'B5', '-', 'G5', 'B5', 'C6', '-', '-', '-'],
+    bass: ['C3', '-', 'C3', '-', 'G2', '-', 'G2', '-', 'F2', '-', 'F2', '-', 'G2', '-', 'G2', '-', 'A2', '-', 'A2', '-', 'F2', '-', 'F2', '-', 'G2', '-', 'G2', '-', 'C3', '-', 'C3', '-']
+  }
+};
+
+function audioInit() {
+  if (AU.ctx) {
+    if (AU.ctx.state === 'suspended' && !AU.paused) { try { AU.ctx.resume(); } catch (e) { } }
+    return;
+  }
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    const ctx = new C();
+    AU.ctx = ctx;
+    AU.master = ctx.createGain(); AU.master.gain.value = AU.muted ? 0 : 0.5; AU.master.connect(ctx.destination);
+    AU.mus = ctx.createGain(); AU.mus.gain.value = 0.55; AU.mus.connect(AU.master);
+    AU.fx = ctx.createGain(); AU.fx.gain.value = 0.8; AU.fx.connect(AU.master);
+    const len = Math.floor(ctx.sampleRate * 0.06);
+    AU.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = AU.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    AU.next = ctx.currentTime + 0.1; AU.step = 0;
+    AU.timer = setInterval(auSchedule, 25);
+    if (ctx.state === 'suspended') ctx.resume();
+  } catch (e) { AU.ctx = null; }
+}
+function auTone(f, t0, dur, type, vol, dest, f2) {
+  if (!AU.ctx || !f) return;
+  const o = AU.ctx.createOscillator(), g = AU.ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(dest);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function auHat(t0, vol) {
+  const s = AU.ctx.createBufferSource(); s.buffer = AU.noise;
+  const f = AU.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
+  const g = AU.ctx.createGain();
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
+  s.connect(f); f.connect(g); g.connect(AU.mus);
+  s.start(t0); s.stop(t0 + 0.06);
+}
+function auSchedule() {
+  if (!AU.ctx || !AU.track || AU.paused) return;
+  const tr = AU_TRACKS[AU.track]; if (!tr) return;
+  const now = AU.ctx.currentTime;
+  if (AU.next < now - 0.3) AU.next = now + 0.05;
+  const spb = 60 / tr.bpm / 2;
+  while (AU.next < now + 0.15) {
+    const i = AU.step % tr.lead.length;
+    const n = tr.lead[i], b = tr.bass[i % tr.bass.length];
+    if (n && n !== '-') auTone(auNote(n), AU.next, spb * 0.9, tr.type, tr.lv, AU.mus);
+    if (b && b !== '-') auTone(auNote(b), AU.next, spb * 1.7, 'triangle', 0.16, AU.mus);
+    if (tr.hat && i % 2 === 0) auHat(AU.next, i % 4 === 0 ? 0.05 : 0.025);
+    AU.next += spb; AU.step++;
+  }
+}
+function music(name) {
+  AU.track = name && AU_TRACKS[name] ? name : null;
+  AU.step = 0;
+  if (AU.ctx) AU.next = AU.ctx.currentTime + 0.08;
+}
+function setMuted(m) {
+  AU.muted = !!m;
+  if (AU.master && AU.ctx) AU.master.gain.setValueAtTime(AU.muted ? 0 : 0.5, AU.ctx.currentTime);
+}
+function setAudioPaused(p) {
+  AU.paused = !!p;
+  if (!AU.ctx) return;
+  try { if (AU.paused) AU.ctx.suspend(); else AU.ctx.resume(); } catch (e) { }
+}
+function sfx(name) {
+  if (!AU.ctx || AU.paused) return;
+  const t = AU.ctx.currentTime + 0.01, d = AU.fx;
+  const seq = (notes, gap, dur, type, vol) => notes.forEach((f, i) => auTone(f, t + i * gap, dur, type || 'square', vol || 0.08, d));
+  switch (name) {
+    case 'blip': auTone(880, t, 0.03, 'square', 0.025, d); break;
+    case 'sel': auTone(660, t, 0.05, 'square', 0.07, d); auTone(990, t + 0.05, 0.06, 'square', 0.07, d); break;
+    case 'good': seq([523, 659, 784, 1047], 0.07, 0.1); break;
+    case 'bad': auTone(300, t, 0.28, 'sawtooth', 0.07, d, 110); break;
+    case 'pick': seq([784, 988, 1175, 1568], 0.05, 0.08); break;
+    case 'ok': auTone(1046, t, 0.06, 'square', 0.06, d); break;
+    case 'serve': auTone(523, t, 0.06, 'square', 0.08, d); auTone(784, t + 0.06, 0.1, 'square', 0.08, d); break;
+    case 'honk': auTone(392, t, 0.12, 'square', 0.07, d); auTone(370, t + 0.15, 0.18, 'square', 0.07, d); break;
+    case 'flip': auTone(200, t, 0.14, 'triangle', 0.14, d, 800); break;
+    case 'level': seq([392, 523, 659, 784, 659, 784, 1047], 0.08, 0.12); break;
+    case 'vote': auTone(880, t, 0.08, 'square', 0.08, d); auTone(1175, t + 0.08, 0.1, 'square', 0.08, d); break;
+    case 'no': auTone(220, t, 0.22, 'square', 0.08, d); auTone(165, t + 0.2, 0.25, 'square', 0.08, d); break;
+    case 'fanfare':
+      seq([523, 659, 784], 0.12, 0.14);
+      auTone(1047, t + 0.38, 0.6, 'square', 0.09, d);
+      auTone(262, t + 0.38, 0.6, 'triangle', 0.18, d);
+      break;
+    default: break;
+  }
+}
+
+
+// ===== levels_a.js =====
+// Bryan: put your team's top review theme here (it shows on the Review Wall card).
+// Example: const REVIEW_TOP_THEME = 'Speed of service';
+const REVIEW_TOP_THEME = '';
+
+/* =====================================================================
+   LEVELS A: intro, Level 1 (real problem + Five Forces), Level 2 (cafe
+   exploration + evidence + drive-thru rush), Level 3 (real options).
+   ===================================================================== */
+
+/* ---------- shared helpers ---------- */
+function shuffleA(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function dialogUp(){ return (typeof D!=='undefined' && !!D); }
+function splashUp(){ const s=$('#splash'); return !!(s && !s.hidden); }
+function uiBlocked(){ return dialogUp() || panelOpen() || splashUp() || paused; }
+
+/* =====================================================================
+   INTRO
+   ===================================================================== */
+function intro(){
+  go('board',()=>{
+    music('board');
+    S.slideMode='logo';
+    setLevelTag('THE BOARDROOM');
+    say([
+      {s:'nar',t:'You are the new Head of Store Strategy at Evergreen Coffee Co.'},
+      {s:'nar',t:'The board meets soon, and it needs one answer from you.'},
+      {s:'chair',t:'Welcome aboard. Our question is simple to ask and hard to answer.'},
+      {s:'chair',t:'Do we keep building only seated cafes, or put some money into cheaper drive-thru-only stores?'},
+      {s:'cfo',t:'Every choice you make moves the four meters at the top. Watch them.'},
+      {s:'risk',t:'And when a meter moves, we will tell you why.'}
+    ], ()=>splash('LEVEL 1',"WHAT'S THE REAL PROBLEM?",level1));
+  });
+}
+
+/* =====================================================================
+   LEVEL 1: WHAT'S THE REAL PROBLEM?
+   ===================================================================== */
+const L1_FACTS=[
+  {big:'300+/YR',t:'New U.S. stores a year starting in FY28, after about 100 in FY27. All planned as seated cafes.'},
+  {big:'~50%',t:'of Evergreen customers already use the drive-thru.'},
+  {big:'1,273',t:'shops at Rapid Roast, the biggest drive-thru rival. About 250 more planned next year. Small and cheap to build.'}
+];
+function showFacts(){
+  const sl=$('#slide');
+  sl.innerHTML=`<div class="sl-h"><span>BOARD BRIEFING</span><span>3 FACTS</span></div><div class="sl-facts" id="slFacts"></div>`;
+  sl.hidden=false;
+}
+function addFact(i){
+  const box=$('#slFacts');
+  if(!box || box.querySelector(`[data-f="${i}"]`)) return;
+  const f=L1_FACTS[i];
+  const d=document.createElement('div');
+  d.className='sl-fact'; d.dataset.f=i;
+  d.innerHTML=`<b>${f.big}</b><span>${f.t}</span>`;
+  box.appendChild(d);
+  sfx('pick');
+}
+function level1(){
+  setLevelTag('LEVEL 1 · THE REAL PROBLEM');
+  S.slideMode='facts';
+  showFacts();
+  say([
+    {s:'chair',t:'Three facts. Fact one: we plan about 100 new U.S. stores in FY27, then 300+ a year starting in FY28.',on:()=>addFact(0)},
+    {s:'chair',t:'Every one of those stores is planned as a seated cafe.'},
+    {s:'cfo',t:'Fact two: about half of our customers already use the drive-thru.',on:()=>addFact(1)},
+    {s:'risk',t:'Fact three: Rapid Roast, the biggest drive-thru rival, has 1,273 shops and plans about 250 more next year.',on:()=>addFact(2)},
+    {s:'ops',t:'Their stores are small and cheap to build. They go up fast.'},
+    {s:'chair',t:"So, Head of Strategy: what's the real problem?"}
+  ], l1Choice);
+}
+function l1Choice(){
+  $('#slide').hidden=true;
+  choicePanel({
+    kick:'LEVEL 1 · YOUR ANSWER',
+    q:"What's the real problem?",
+    lead:'Pick the one the facts point to.',
+    opts:[
+      {k:'A',t:"We're not opening enough stores."},
+      {k:'B',t:'Our store format may not fit how customers buy.'},
+      {k:'C',t:'Our prices are too high.'}
+    ],
+    onPick:(o)=>{
+      S.rec.l1={you:`${o.k}) ${o.t}`, ok:o.k==='B'};
+      if(o.k==='B'){
+        sfx('good');
+        fx([{m:'conf',d:12,why:'You named the real problem: the format, not the store count.'}]);
+        lean('two',2);
+        feedback(true,'Correct.','About half our customers already buy from the car, yet every planned store is a seated cafe. The question is the format, not the count.',fiveForces);
+      } else if(o.k==='A'){
+        sfx('bad');
+        fx([{m:'conf',d:-8,why:'More stores of the same format does not answer the question.'}]);
+        lean('cafe',2);
+        feedback(false,'Not quite.',"We're already opening 300+ stores a year. The real problem: our store format may not fit how customers buy.",fiveForces);
+      } else {
+        sfx('bad');
+        fx([{m:'conf',d:-8,why:"Price isn't what the research showed."}]);
+        lean('fix',2);
+        feedback(false,'Not quite.',"Price isn't what our research showed. The real problem: our store format may not fit how customers buy.",fiveForces);
+      }
+    }
+  });
+}
+
+/* ---------- Five Forces card ---------- */
+const FORCES=[
+  {id:'new',name:'NEW ENTRANTS',lvl:'',t:'Not scored in our project.',key:false},
+  {id:'sup',name:'SUPPLIER POWER',lvl:'',t:'Not scored in our project.',key:false},
+  {id:'riv',name:'RIVALRY',lvl:'HIGH',t:'Big drive-thru chains like Rapid Roast keep adding small, cheap stores.',key:true},
+  {id:'buy',name:'BUYER POWER',lvl:'EASY SWITCHING',t:'A customer can pick another drive-thru on the way to work.',key:true},
+  {id:'sub',name:'SUBSTITUTES',lvl:'HIGH',t:'Home coffee, energy drinks, gas stations.',key:true}
+];
+function fiveForces(){
+  S.slideMode='forces';
+  const seen=new Set();
+  const tile=f=>`<button class="force ${f.key?'':'dim'}" data-f="${f.id}" style="grid-area:${f.id}">
+      <span class="f-name">${f.name}</span>
+      <span class="f-lvl">${f.key?'?':'N/A'}</span>
+      <span class="f-txt">${f.key?'Tap to reveal':f.t}</span></button>`;
+  showPanel(`<div class="kick">LEVEL 1 · PORTER'S FIVE FORCES</div>
+    <h2>How tough is the drive-thru coffee market?</h2>
+    <p class="lead">Reveal the three forces that matter most for this decision.</p>
+    <div class="forces">${FORCES.map(tile).join('')}</div>
+    <div class="row"><span class="muted" id="ffCount">0 / 3 REVEALED</span><button class="btn primary" id="ffGo" disabled>CONTINUE ▶</button></div>`,'p-forces');
+  panel.querySelectorAll('.force').forEach(b=>{
+    b.onclick=()=>{
+      const f=FORCES.find(x=>x.id===b.dataset.f);
+      if(!f.key){ sfx('sel'); return; }
+      if(seen.has(f.id)) return;
+      seen.add(f.id);
+      sfx('flip');
+      b.classList.add('on');
+      b.querySelector('.f-lvl').textContent=f.lvl;
+      b.querySelector('.f-txt').textContent=f.t;
+      $('#ffCount').textContent=`${seen.size} / 3 REVEALED`;
+      if(seen.size===3){
+        const go2=$('#ffGo'); go2.disabled=false; go2.focus();
+        fx([{m:'conf',d:4,why:'You mapped the market with Five Forces.'}]);
+      }
+    };
+  });
+  $('#ffGo').onclick=()=>{
+    hidePanel();
+    S.slideMode='logo';
+    say([
+      {s:'brand',t:'Rivalry is high, switching is easy, and substitutes are everywhere.'},
+      {s:'risk',t:'If a customer can grab coffee anywhere on the way to work, convenience wins the morning.'},
+      {s:'chair',t:'Opinions are cheap. Visit one of our suburban cafes and bring back evidence. At least three pieces.'}
+    ], ()=>splash('LEVEL 2','GO GET EVIDENCE',level2));
+  };
+}
+
+/* =====================================================================
+   LEVEL 2: THE CAFE (top-down exploration)
+   ===================================================================== */
+const COLS=40, ROWS=23, TILE=8;
+const GRID=new Uint8Array(COLS*ROWS);
+function blk(c0,r0,c1,r1){ for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++) if(c>=0&&c<COLS&&r>=0&&r<ROWS) GRID[r*COLS+c]=1; }
+(function buildGrid(){
+  blk(0,0,39,0); blk(0,22,39,22); blk(0,0,0,22); blk(39,0,39,22);   // map edges
+  blk(1,1,26,2);                                                    // top wall
+  blk(1,1,1,14); blk(26,1,26,14);                                   // side walls
+  blk(1,14,11,14); blk(15,14,26,14);                                // bottom wall, door cols 12-14
+  blk(2,3,25,5);                                                    // counter + barista area
+  blk(5,8,6,9); blk(9,8,10,9); blk(7,11,8,12);                      // cafe tables
+  blk(18,8,19,9);                                                   // laptop table
+  blk(17,12,17,12);                                                 // survey kiosk
+  blk(34,3,35,4);                                                   // tree
+  blk(33,9,33,10);                                                  // sign pylon
+  [3,7,15,19,23].forEach(c=>blk(c,19,c+1,21));                      // parked cars
+  blk(35,19,36,21);                                                 // your car
+})();
+function tileFree(c,r){ return c>=0&&c<COLS&&r>=0&&r<ROWS&&!GRID[r*COLS+c]; }
+function ptFree(x,y){ return tileFree(Math.floor(x/TILE),Math.floor(y/TILE)); }
+function feetFree(x,y){ return ptFree(x-3,y-3)&&ptFree(x+3,y-3)&&ptFree(x-3,y)&&ptFree(x+3,y); }
+
+const CAFE={px:268,py:166,dir:'up',walk:0,path:null,pending:null,near:null,told3:false};
+const HOTS=[
+  {id:'survey',name:'SURVEY KIOSK',x:140,y:100,ev:true},
+  {id:'laptop',name:'VIDEO-CALL LAPTOP',x:152,y:72,ev:true},
+  {id:'reviews',name:'REVIEW WALL',x:12,y:60,ev:true},
+  {id:'rush',name:'DRIVE-THRU WINDOW',x:196,y:44,ev:true},
+  {id:'poster',name:'RENOVATION POSTER',x:12,y:96,ev:false},
+  {id:'car',name:'YOUR CAR',x:288,y:164,ev:false}
+];
+const EV_IDS=['survey','laptop','reviews','rush'];
+function evCount(){ return EV_IDS.filter(id=>S.evidence[id]).length; }
+function setEvTag(){ setLevelTag(`LEVEL 2 · EVIDENCE ${evCount()}/4 · NEED 3`); }
+
+/* ---------- ambient drive-thru line (drawn by art.js via lanePos) ---------- */
+const LANE_COLS=['#D39A4E','#4F7F6C','#F4F3EF','#8b5e45','#5b7a99','#9a9f9c','#a5493a','#c9b48a'];
+const LANE={cars:[],timer:0,n:0};
+function laneInit(){
+  LANE.cars=[]; LANE.timer=0; LANE.n=12;
+  for(let i=0;i<12;i++) LANE.cars.push({s:i*22,slot:i,col:LANE_COLS[i%LANE_COLS.length]});
+}
+function laneUpdate(dt){
+  LANE.timer+=dt;
+  if(LANE.timer>=3.2){
+    LANE.timer=0;
+    for(const c of LANE.cars) c.slot--;
+    LANE.cars.push({s:330,slot:11,col:LANE_COLS[(LANE.n++)%LANE_COLS.length]});
+  }
+  for(const c of LANE.cars){
+    if(c.slot<0) c.s-=dt*45;
+    else c.s+=(c.slot*22-c.s)*Math.min(1,dt*3);
+  }
+  LANE.cars=LANE.cars.filter(c=>c.s>-80);
+}
+laneInit();
+
+/* ---------- level flow ---------- */
+function level2(){
+  go('cafe',()=>{
+    music('cafe');
+    Object.assign(CAFE,{px:268,py:166,dir:'up',walk:0,path:null,pending:null,near:null,told3:false});
+    laneInit();
+    setEvTag();
+    $('#retBtn').onclick=()=>{ if(!dialogUp()&&!panelOpen()) leaveCafe(); };
+    say([
+      {s:'nar',t:'You pull into a suburban Evergreen cafe. The drive-thru line wraps around the building.'},
+      {s:'jo',t:"Hey! You're from headquarters? Look around. The line out there never stops."},
+      {s:'nar',t:'Find the glowing ! spots. Collect at least 3 of the 4 evidence cards, then head back to your car.'},
+      {s:'nar',t:'Move with the arrow keys or WASD, or tap where you want to go. Press Space or tap a spot to inspect it.'}
+    ]);
+  });
+}
+function showRet(){ $('#retBtn').hidden = !(S.scene==='cafe' && evCount()>=3); }
+function check3(){
+  showRet();
+  if(evCount()>=3 && !CAFE.told3){
+    CAFE.told3=true;
+    say([{s:'nar',t:'You have enough evidence for the board. Walk to YOUR CAR in the parking lot, or press RETURN TO BOARD. You can keep exploring first.'}]);
+  }
+}
+function leaveCafe(){
+  const n=evCount();
+  if(n<3) return;
+  $('#retBtn').hidden=true;
+  $('#prompt').hidden=true;
+  S.rec.l2={you:`${n} of 4 cards${S.evidence.poster?' + poster':''}`, ok:n===4};
+  if(n===4) fx([{m:'conf',d:4,why:'You brought back every evidence card.'}]);
+  splash('LEVEL 3','PICK YOUR REAL OPTIONS',level3);
+}
+
+/* ---------- movement ---------- */
+const WALK_SPEED=64;
+function faceDir(dx,dy){ CAFE.dir = Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'); }
+function tryMove(dx,dy){
+  if(feetFree(CAFE.px+dx,CAFE.py)) CAFE.px+=dx;
+  if(feetFree(CAFE.px,CAFE.py+dy)) CAFE.py+=dy;
+}
+function hotDist(h){ return Math.hypot(h.x-CAFE.px, h.y-(CAFE.py-4)); }
+function nearestHot(){
+  let best=null, bd=20;
+  for(const h of HOTS){ const d=hotDist(h); if(d<bd){ bd=d; best=h; } }
+  return best;
+}
+function findPath(tx,ty){
+  const sc=Math.floor(CAFE.px/TILE), sr=Math.floor(CAFE.py/TILE);
+  const start=sr*COLS+sc;
+  const prev=new Int16Array(COLS*ROWS).fill(-1);
+  const seen=new Uint8Array(COLS*ROWS);
+  const q=[start]; seen[start]=1;
+  let best=start, bestD=Infinity, head=0;
+  while(head<q.length){
+    const i=q[head++]; const c=i%COLS, r=(i/COLS)|0;
+    const d=Math.hypot(c*TILE+4-tx, r*TILE+2-ty);
+    if(d<bestD){ bestD=d; best=i; }
+    for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nc=c+dc, nr=r+dr;
+      if(!tileFree(nc,nr)) continue;
+      const ni=nr*COLS+nc;
+      if(seen[ni]) continue;
+      seen[ni]=1; prev[ni]=i; q.push(ni);
+    }
+  }
+  const path=[]; let cur=best;
+  while(cur!==start && cur!==-1){ path.unshift({c:cur%COLS, r:(cur/COLS)|0}); cur=prev[cur]; }
+  return path;
+}
+function cafeUpdate(dt){
+  laneUpdate(dt);
+  const pr=$('#prompt');
+  if(uiBlocked()){ CAFE.walk=0; if(pr) pr.hidden=true; return; }
+  const dx=(keys.right?1:0)-(keys.left?1:0), dy=(keys.down?1:0)-(keys.up?1:0);
+  if(dx||dy){
+    CAFE.path=null; CAFE.pending=null;
+    const l=Math.hypot(dx,dy);
+    tryMove(dx/l*WALK_SPEED*dt, dy/l*WALK_SPEED*dt);
+    faceDir(dx,dy); CAFE.walk+=dt;
+  } else if(CAFE.path && CAFE.path.length){
+    const n=CAFE.path[0];
+    const tx=n.c*TILE+4, ty=n.r*TILE+6;
+    const ddx=tx-CAFE.px, ddy=ty-CAFE.py, d=Math.hypot(ddx,ddy);
+    if(d<1){
+      CAFE.px=tx; CAFE.py=ty; CAFE.path.shift();
+      if(!CAFE.path.length) arrive();
+    } else {
+      const st=Math.min(d, WALK_SPEED*dt);
+      CAFE.px+=ddx/d*st; CAFE.py+=ddy/d*st;
+      faceDir(ddx,ddy); CAFE.walk+=dt;
+    }
+  } else {
+    CAFE.walk=0;
+    if(CAFE.pending) arrive();
+  }
+  CAFE.near=nearestHot();
+  if(pr){
+    pr.hidden=false;
+    pr.textContent = CAFE.near ? `SPACE / TAP: INSPECT ${CAFE.near.name}` : 'MOVE: ARROWS/WASD OR TAP · INSPECT: SPACE';
+  }
+}
+function arrive(){
+  const h=CAFE.pending; CAFE.pending=null; CAFE.path=null;
+  if(!h) return;
+  // face the hotspot
+  faceDir(h.x-CAFE.px, h.y-CAFE.py);
+  if(hotDist(h)<=26) interactWith(h);
+}
+function cafeInteract(){
+  if(uiBlocked()) return;
+  const h=nearestHot();
+  if(h) interactWith(h);
+}
+function cafeClick(wx,wy){
+  if(uiBlocked()) return;
+  if(wx<0||wy<0||wx>W||wy>H) return;
+  let hot=null, bd=16;
+  for(const h of HOTS){ const d=Math.hypot(h.x-wx,h.y-wy); if(d<bd){ bd=d; hot=h; } }
+  if(hot){
+    if(hotDist(hot)<=20){ CAFE.path=null; CAFE.pending=null; faceDir(hot.x-CAFE.px,hot.y-CAFE.py); interactWith(hot); return; }
+    CAFE.path=findPath(hot.x,hot.y);
+    CAFE.pending=hot;
+    if(!CAFE.path.length) arrive();
+  } else {
+    CAFE.pending=null;
+    CAFE.path=findPath(wx,wy);
+  }
+}
+
+/* ---------- interactions + evidence cards ---------- */
+function interactWith(h){
+  CAFE.walk=0;
+  if(h.id==='car'){
+    const n=evCount();
+    if(n>=3) leaveCafe();
+    else say([{s:'nar',t:`You need at least 3 evidence cards before you face the board. You have ${n}.`}]);
+    return;
+  }
+  if(h.id==='rush'){
+    if(S.evidence.rush) say([{s:'jo',t:'Thanks for jumping on the window! The line never really ends, huh?'}]);
+    else startRush();
+    return;
+  }
+  if(S.evidence[h.id]){ say([{s:'nar',t:`You already have this one: ${h.name}.`}]); return; }
+  showEvidence(h.id);
+}
+
+function svBar(label,v,err){
+  return `<div class="sv"><div class="sv-l">${label}</div>
+    <div class="sv-t"><div class="sv-e" style="left:${v-err}%;width:${err*2}%"></div><div class="sv-b" style="width:${v}%"></div>
+    <span class="sv-v" style="left:${v}%">${v}%</span></div></div>`;
+}
+function posterDots(){
+  let h='';
+  for(let i=0;i<67;i++) h+=`<i class="${i<34?'y':''}"></i>`;
+  return `<div class="dots" aria-label="34 of 67 dots filled">${h}</div>`;
+}
+const EVID={
+  survey:{
+    kick:'EVIDENCE CARD · SURVEY KIOSK', title:'Would they skip the seats?',
+    html:()=>`<p class="lead">We surveyed 156 coffee buyers. 40% would choose a faster shop with no seats. Among the 37 Evergreen regulars, 49% would.</p>
+      <div class="svbox">
+        ${svBar('ALL BUYERS (156)',40,8)}
+        ${svBar('EVERGREEN REGULARS (37)',49,16)}
+        <div class="sv-axis"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+        <div class="sv-key"><span><i class="k-b"></i>WOULD CHOOSE A FASTER SHOP WITH NO SEATS</span><span><i class="k-e"></i>MARGIN OF ERROR</span></div>
+      </div>
+      <p class="lead small">Small sample: treat it as a direction, not proof (margin of error about 8 points overall, about 16 points for the 37).</p>`,
+    collect:()=>{ fx([{m:'conf',d:5,why:'Customer data backs up the question.'}]); lean('two',1); }
+  },
+  laptop:{
+    kick:'EVIDENCE CARD · VIDEO-CALL LAPTOP', title:'What do the workers say?',
+    html:()=>`<p class="lead">Phone and video interviews with coffee workers: dropping seats frees about one staff position, and rival drive-thru stands run 9 to 11 people at peak. Store costs may run 50% to 52% of sales, not the 48% we hoped.</p>
+      <div class="chips">
+        <div class="chip"><b>-1</b><span>STAFF POSITION WITHOUT SEATS</span></div>
+        <div class="chip"><b>9-11</b><span>PEOPLE AT PEAK AT RIVAL STANDS</span></div>
+        <div class="chip warn"><b>50-52%</b><span>STORE COSTS, NOT 48%</span></div>
+      </div>`,
+    collect:()=>{ fx([{m:'risk',d:5,why:'Costs may run 50-52% of sales, not 48%.'},{m:'conf',d:3,why:'You checked the costs, not just the upside.'}]); lean('cafe',1); }
+  },
+  reviews:{
+    kick:'EVIDENCE CARD · REVIEW WALL', title:'What do customers write?',
+    html:()=>`<p class="lead">We coded 74 online reviews from 5 stores to see what customers praise and complain about.</p>
+      <div class="theme"><span class="kick">TOP THEME</span><b>${REVIEW_TOP_THEME ? REVIEW_TOP_THEME : '[Top theme: our team adds this]'}</b></div>
+      <div class="chips"><div class="chip"><b>74</b><span>REVIEWS CODED</span></div><div class="chip"><b>5</b><span>STORES</span></div></div>`,
+    collect:()=>{ fx([{m:'conf',d:4,why:'You listened to real customers.'}]); }
+  },
+  poster:{
+    kick:'BONUS CARD · RENOVATION POSTER', title:'Do renovations keep people longer?',
+    html:()=>`<p class="lead">34 of 67 people who visited a renovated store said they stayed longer.</p>${posterDots()}
+      <p class="lead small">About half. This bonus card does not count toward the 4 evidence cards.</p>`,
+    collect:()=>{ fx([{m:'brand',d:2,why:'Renovated stores keep people longer.'}]); lean('fix',1); }
+  }
+};
+function showEvidence(id){
+  const E=EVID[id];
+  sfx('pick');
+  showPanel(`<div class="evcard ${id==='poster'?'bonus':''}">
+      <div class="kick">${E.kick}</div><h2>${E.title}</h2>${E.html()}
+      <div class="row"><button class="btn primary" id="evGo">${id==='poster'?'TAKE BONUS CARD ▶':'COLLECT CARD ▶'}</button></div></div>`,'p-ev');
+  $('#evGo').onclick=()=>{
+    hidePanel();
+    S.evidence[id]=true;
+    sfx('good');
+    E.collect();
+    setEvTag();
+    check3();
+  };
+}
+
+/* =====================================================================
+   DRIVE-THRU RUSH (45-second mini-game)
+   ===================================================================== */
+const DRINK_NAMES=['LATTE','COLD BREW','MATCHA','MOCHA'];
+const RUSH_COLS=['#D39A4E','#4F7F6C','#F4F3EF','#8b5e45','#5b7a99','#9a9f9c','#a5493a','#c9b48a','#2f5a4a'];
+const RUSH={active:false,time:45,elapsed:0,cars:[],shake:0,spawn:0,served:0,lost:0,wrong:0,sel:0,msg:'',msgT:0,n:0,ui:false};
+
+function startRush(){
+  say([
+    {s:'jo',t:"You're just in time for the morning rush. Grab a headset!"},
+    {s:'jo',t:"Match each car's order and hand it out the window. Tap a drink, or press 1 to 4."},
+    {s:'jo',t:'You have 45 seconds. The line never stops.'}
+  ], ()=>go('rush',()=>{
+    music('rush');
+    setLevelTag('LEVEL 2 · DRIVE-THRU RUSH');
+    rushInit();
+  }));
+}
+function rushSlot(i){ return i<5 ? {x:126+i*42,y:114,fr:false} : {x:292-(i-5)*42,y:90,fr:true}; }
+function rushQueued(){ return RUSH.cars.filter(c=>!c.leaving); }
+function rushAdd(initial){
+  const q=rushQueued();
+  if(q.length>=9){
+    RUSH.lost++;
+    rushMsg('LINE FULL! A CAR DROVE TO RAPID ROAST');
+    sfx('honk');
+    return;
+  }
+  const order=[Math.floor(Math.random()*4)];
+  if(RUSH.elapsed>12 && Math.random()<0.55) order.push(Math.floor(Math.random()*4));
+  const slot=q.length, p=rushSlot(slot);
+  const startX = initial ? p.x : (p.fr ? -40 : 340);
+  RUSH.cars.push({x:startX,y:p.y,col:RUSH_COLS[(RUSH.n++)%RUSH_COLS.length],order,filled:0,leaving:false,fr:p.fr,slot});
+}
+function rushMsg(m){ RUSH.msg=m; RUSH.msgT=2.2; }
+function rushFront(){ return rushQueued().find(c=>c.slot===0) || null; }
+function rushInit(){
+  Object.assign(RUSH,{active:true,time:45,elapsed:0,cars:[],shake:0,spawn:2.3,served:0,lost:0,wrong:0,sel:0,msg:'',msgT:0});
+  for(let i=0;i<4;i++) rushAdd(true);
+  buildRushUI();
+  $('#rushUI').hidden=false;
+  rushUI();
+}
+function buildRushUI(){
+  $('#rushTop').innerHTML=`<div class="rt-stats">
+      <span>TIME <b id="rtTime">45</b></span><span>SERVED <b id="rtServed">0</b></span><span>LOST <b id="rtLost">0</b></span></div>
+    <div class="rt-order" id="rtOrder"></div><div class="rt-msg" id="rtMsg"></div>`;
+  $('#rushBtns').innerHTML=DRINK_NAMES.map((n,i)=>{
+    let src=''; try{ src=drinkIcon(i,6).toDataURL(); }catch(e){}
+    return `<button class="drink" data-i="${i}" aria-label="${n}"><img src="${src}" alt=""><span><em>${i+1}</em> ${n}</span></button>`;
+  }).join('');
+  $('#rushBtns').querySelectorAll('.drink').forEach(b=>{
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); rushServe(+b.dataset.i); });
+    b.addEventListener('click',e=>{ if(e.detail===0) rushServe(+b.dataset.i); }); // keyboard activation
+  });
+  RUSH.ui=true;
+}
+let _rtLast='';
+function rushUI(){
+  if(!RUSH.ui) return;
+  const t=$('#rtTime'); if(!t) return;
+  t.textContent=Math.max(0,Math.ceil(RUSH.time));
+  t.classList.toggle('low', RUSH.time<=10);
+  $('#rtServed').textContent=RUSH.served;
+  $('#rtLost').textContent=RUSH.lost;
+  const c=rushFront();
+  let oh='ORDER: <i>WAITING FOR THE NEXT CAR</i>';
+  if(c && c.x<200) oh='ORDER: '+c.order.map((d,k)=>`<span class="${k<c.filled?'done':''}">${DRINK_NAMES[d]}</span>`).join(' + ');
+  if(oh!==_rtLast){ $('#rtOrder').innerHTML=oh; _rtLast=oh; }
+  const m=$('#rtMsg'); m.textContent = RUSH.msgT>0 ? RUSH.msg : '';
+  $('#rushBtns').querySelectorAll('.drink').forEach((b,i)=>b.classList.toggle('sel', i===RUSH.sel));
+}
+function rushServe(i){
+  if(!RUSH.active || paused) return;
+  RUSH.sel=i;
+  const c=rushFront();
+  if(!c || c.x>200){ rushUI(); return; }
+  const need=c.order[c.filled];
+  if(i===need){
+    c.filled++;
+    sfx('ok');
+    if(c.filled>=c.order.length){
+      c.leaving=true; c.fr=false;
+      RUSH.served++;
+      sfx('serve');
+      for(const o of rushQueued()) o.slot--;
+    }
+  } else {
+    RUSH.wrong++;
+    RUSH.shake=0.3;
+    sfx('bad');
+    rushMsg(`WRONG DRINK! THEY WANTED ${DRINK_NAMES[need]}`);
+  }
+  rushUI();
+}
+function rushKey(k){
+  if(!RUSH.active) return;
+  if(k>='1' && k<='4'){ rushServe(+k-1); return; }
+  if(k==='ArrowLeft'||k==='a'||k==='A'){ RUSH.sel=(RUSH.sel+3)%4; sfx('sel'); rushUI(); return; }
+  if(k==='ArrowRight'||k==='d'||k==='D'){ RUSH.sel=(RUSH.sel+1)%4; sfx('sel'); rushUI(); return; }
+  if(k===' '||k==='Enter'){ rushServe(RUSH.sel); }
+}
+function rushUpdate(dt){
+  // cars keep moving even after the timer ends, so the scene doesn't freeze
+  for(const c of RUSH.cars){
+    if(c.leaving){ c.x-=dt*170; c.y+=(114-c.y)*Math.min(1,dt*6); }
+    else {
+      const p=rushSlot(c.slot);
+      c.x+=(p.x-c.x)*Math.min(1,dt*5);
+      c.y+=(p.y-c.y)*Math.min(1,dt*5);
+      c.fr=p.fr;
+    }
+  }
+  RUSH.cars=RUSH.cars.filter(c=>c.x>-70);
+  RUSH.shake=Math.max(0,RUSH.shake-dt);
+  if(!RUSH.active) return;
+  RUSH.elapsed+=dt;
+  RUSH.time-=dt;
+  RUSH.msgT=Math.max(0,RUSH.msgT-dt);
+  RUSH.spawn-=dt;
+  if(RUSH.spawn<=0){
+    rushAdd(false);
+    RUSH.spawn = 2.3 - 1.3*Math.min(1, RUSH.elapsed/40);
+  }
+  if(RUSH.time<=0){ RUSH.time=0; rushEnd(); return; }
+  rushUI();
+}
+function rushEnd(){
+  RUSH.active=false;
+  RUSH.ui=false;
+  $('#rushUI').hidden=true;
+  sfx('level');
+  const {served,lost,wrong}=RUSH;
+  showPanel(`<div class="evcard rushres">
+      <div class="kick">EVIDENCE CARD · DRIVE-THRU RUSH</div>
+      <h2>TIME!</h2>
+      <div class="chips">
+        <div class="chip"><b>${served}</b><span>CARS SERVED</span></div>
+        <div class="chip ${lost?'warn':''}"><b>${lost}</b><span>LOST TO RIVALS</span></div>
+        <div class="chip"><b>${wrong}</b><span>WRONG DRINKS</span></div>
+      </div>
+      <p class="bigquote">"Half your customers never come inside."</p>
+      <p class="lead">They stay in the car. When the line gets too long, they drive on to Rapid Roast or Seven Bean.</p>
+      <div class="row"><button class="btn primary" id="evGo">COLLECT CARD ▶</button></div></div>`,'p-ev');
+  $('#evGo').onclick=()=>{
+    hidePanel();
+    S.evidence.rush=true;
+    sfx('good');
+    const c = served>=14 ? 6 : served>=8 ? 4 : 2;
+    const list=[{m:'conf',d:c,why:'You worked the drive-thru rush yourself.'}];
+    if(lost>0) list.push({m:'brand',d:-Math.min(6,lost),why:'Cars left your line for rivals.'});
+    fx(list);
+    lean('two',1);
+    go('cafe',()=>{
+      music('cafe');
+      setEvTag();
+      check3();
+    });
+  };
+}
+
+/* =====================================================================
+   LEVEL 3: PICK YOUR REAL OPTIONS
+   ===================================================================== */
+const OPTIONS=[
+  {id:'stay',real:true,title:'STAY THE COURSE',t:'Build only seated cafes with a drive-thru lane.',why:'Real option: the known format and the safe default.'},
+  {id:'two',real:true,title:'RUN TWO FORMATS',t:'Keep cafes as the default and add drive-thru-only stores in car-heavy suburbs.',why:'Real option: meets drive-thru demand and keeps the cafe as the default.'},
+  {id:'fix',real:true,title:'SLOW BUILDS AND FIX THE BASE',t:'Open about 100 stores a year and put the savings into renovating older stores.',why:'Real option: invests in the stores we already have.'},
+  {id:'convert',real:false,title:'CONVERT CAFES TO DRIVE-THRU ONLY',t:'Turn existing cafes into drive-thru-only stores.',why:'Trap: hurts the brand and current customers.',fx:{m:'brand',d:-8,why:'Converting cafes hurts the brand and current customers.'}},
+  {id:'buy',real:false,title:'BUY A REGIONAL DRIVE-THRU CHAIN NOW',t:'Buy a regional drive-thru chain to grow fast.',why:'Trap: purchase premium and risk before the format is proven.',fx:{m:'risk',d:10,why:'Paying a purchase premium before the format is proven.'}},
+  {id:'license',real:false,title:'LICENSE THE FORMAT',t:'Let outside operators run drive-thru-only stores.',why:'Trap: gives up control before we know it works.',fx:{m:'risk',d:6,why:'Giving up control before we know the format works.'}},
+  {id:'copy',real:false,title:"COPY RIVALS' ENERGY-DRINK MENU",t:"Match rivals' cheap energy-drink menu.",why:'Trap: turns us into one more drive-thru chain.',fx:{m:'brand',d:-10,why:'Copying rivals makes us one more drive-thru chain.'}}
+];
+function level3(){
+  go('board',()=>{
+    music('board');
+    S.slideMode='cards';
+    setLevelTag('LEVEL 3 · REAL OPTIONS');
+    const ev=S.evidence;
+    const L=[{s:'chair',t:'Welcome back. What did you find?'}];
+    if(ev.survey) L.push({s:'you',t:'40% of the coffee buyers we surveyed would choose a faster shop with no seats. 49% of our own regulars would.'});
+    if(ev.rush) L.push({s:'you',t:'Half our customers never come inside. The drive-thru line wraps around the building.'});
+    if(ev.laptop) L.push({s:'you',t:'Workers say dropping seats frees about one staff position. But store costs may run 50 to 52% of sales, not the 48% we hoped.'});
+    if(ev.reviews) L.push({s:'you',t:'And we coded 74 online reviews from 5 stores to hear what customers praise and complain about.'});
+    if(ev.poster) L.push({s:'you',t:'Also: 34 of 67 people at a renovated store said they stayed longer.'});
+    if(ev.survey) L.push({s:'risk',t:'Small sample, though. A direction, not proof.'});
+    L.push({s:'cfo',t:'Fair. Now, the team brought seven options. Only three are real choices.'});
+    L.push({s:'chair',t:'Keep the three real options. Toss the traps.'});
+    say(L, cardsPanel);
+  });
+}
+function cardsPanel(){
+  const deck=shuffleA(OPTIONS);
+  const keep=new Set();
+  const card=o=>`<button class="ocard" data-id="${o.id}" aria-pressed="false">
+      <span class="oc-mark">TOSS</span><span class="oc-title">${o.title}</span><span class="oc-t">${o.t}</span><span class="oc-why"></span></button>`;
+  showPanel(`<div class="kick">LEVEL 3 · PICK YOUR REAL OPTIONS</div>
+    <h2>Keep the 3 real options. Toss the 4 traps.</h2>
+    <p class="lead">Tap a card to keep it. Tap again to toss it.</p>
+    <div class="ocards">${deck.map(card).join('')}</div>
+    <div class="row"><span class="muted" id="ocCount">KEPT 0 / 3</span><button class="btn primary" id="ocGo" disabled>LOCK IN ▶</button></div>`,'p-cards');
+  const upd=()=>{
+    $('#ocCount').textContent=`KEPT ${keep.size} / 3`;
+    $('#ocGo').disabled = keep.size!==3;
+  };
+  panel.querySelectorAll('.ocard').forEach(b=>{
+    b.onclick=()=>{
+      if(b.classList.contains('locked')) return;
+      const id=b.dataset.id;
+      if(keep.has(id)){ keep.delete(id); b.classList.remove('keep'); b.setAttribute('aria-pressed','false'); b.querySelector('.oc-mark').textContent='TOSS'; sfx('sel'); }
+      else {
+        if(keep.size>=3){ sfx('bad'); $('#ocCount').textContent='ONLY 3! TOSS ONE FIRST'; return; }
+        keep.add(id); b.classList.add('keep'); b.setAttribute('aria-pressed','true'); b.querySelector('.oc-mark').textContent='KEEP'; sfx('sel');
+      }
+      upd();
+    };
+  });
+  $('#ocGo').onclick=()=>revealCards(keep);
+}
+function revealCards(keep){
+  const kept=OPTIONS.filter(o=>keep.has(o.id));
+  const right=kept.filter(o=>o.real).length;
+  const traps=kept.filter(o=>!o.real);
+  panel.querySelectorAll('.ocard').forEach(b=>{
+    const o=OPTIONS.find(x=>x.id===b.dataset.id);
+    const k=keep.has(o.id);
+    b.classList.add('locked', o.real?'real':'trap');
+    b.classList.toggle('wrong', k!==o.real);
+    b.querySelector('.oc-mark').textContent = o.real ? (k?'✓ REAL · KEPT':'✗ REAL · TOSSED') : (k?'✗ TRAP · KEPT':'✓ TRAP · TOSSED');
+    b.querySelector('.oc-why').textContent=o.why;
+  });
+  const list=[];
+  if(right===3) list.push({m:'conf',d:10,why:'You kept exactly the three real options.'});
+  else list.push({m:'conf',d:-(3-right)*4,why:'Traps made it onto your shortlist.'});
+  traps.forEach(o=>list.push(o.fx));
+  fx(list);
+  sfx(right===3?'good':'bad');
+  S.rec.l3={you:'Kept: '+kept.map(o=>o.title).join(', '), ok:right===3};
+  $('#ocCount').textContent = right===3 ? 'ALL 3 REAL OPTIONS KEPT' : `${right} OF 3 REAL OPTIONS KEPT`;
+  const go2=$('#ocGo');
+  go2.textContent='CONTINUE ▶'; go2.disabled=false; go2.focus();
+  go2.onclick=()=>{
+    hidePanel();
+    const tr=new Set(traps.map(o=>o.id));
+    const L=[];
+    L.push({s:'brand',t: tr.has('copy')||tr.has('convert')
+      ? 'Careful. Copying rivals or converting cafes would make us one more drive-thru chain.'
+      : 'Good. Nothing here turns us into one more drive-thru chain.'});
+    L.push({s:'risk',t: tr.has('buy')||tr.has('license')
+      ? 'Buying or licensing before the format is proven? That is risk we do not need.'
+      : 'Three real options. Now, does any of them make money on its own?'});
+    L.push({s:'cfo',t:'Follow me to the Numbers Room.'});
+    S.slideMode='logo';
+    say(L, ()=>splash('LEVEL 4','THE NUMBERS ROOM',level4));
+  };
+}
+
+
+// ===== levels_b.js =====
+/* =====================================================================
+   LEVELS 4-6, FINAL VOTE, ENDINGS  (THE DRIVE-THRU DECISION)
+   Plain script: shares scope with engine.js. All names prefixed b_/B_.
+   ===================================================================== */
+
+function b_esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function b_set(id, txt){ const el = document.getElementById(id); if (el) el.textContent = txt; }
+
+/* Count-up numbers: <span data-to data-dec data-pre data-suf> */
+function b_countUp(root){
+  root.querySelectorAll('[data-to]').forEach((el, i) => {
+    const to = +el.dataset.to, dec = +(el.dataset.dec || 0);
+    const pre = el.dataset.pre || '', suf = el.dataset.suf || '';
+    const t0 = performance.now() + i * 90, dur = 900;
+    const step = now => {
+      if (!el.isConnected) return;
+      const p = Math.max(0, Math.min(1, (now - t0) / dur));
+      const e = 1 - Math.pow(1 - p, 3);
+      el.textContent = pre + (to * e).toFixed(dec) + suf;
+      if (p < 1) requestAnimationFrame(step);
+      else if (typeof sfx === 'function' && i % 2 === 0) sfx('blip');
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+/* ---------------------------------------------------------------------
+   LEVEL 4: THE NUMBERS ROOM (Magretta: does it make money on its own?)
+   --------------------------------------------------------------------- */
+function level4(){
+  go('numbers', () => {
+    music('board');
+    S.slideMode = 'calc';
+    setLevelTag('LEVEL 4 · THE NUMBERS ROOM');
+    say([
+      {s:'cfo', t:'Welcome to the Numbers Room. This is where ideas meet a calculator.'},
+      {s:'cfo', t:"We use Magretta's business model test. It asks one question: does it make money on its own?"},
+      {s:'cfo', t:'Start small. One store of each type, side by side.'}
+    ], b_l4Stores);
+  });
+}
+
+const B_STORE_ROWS = [
+  // label, cafe [pre,to,dec,suf], drive-thru [pre,to,dec,suf], better side
+  {label:'BUILD COST',          cafe:['$',1.5,1,'M'],   dt:['$',1.2,1,'M'],   best:'dt'},
+  {label:'YEARLY PROFIT*',      cafe:['$',279,0,'K'],   dt:['$',275,0,'K'],   best:'cafe'},
+  {label:'PAYBACK',             cafe:['',5.5,1,' YRS'], dt:['',4.6,1,' YRS'], best:'dt'},
+  {label:'10-YR NPV PER $1',    cafe:['$',0.21,2,''],   dt:['$',0.49,2,''],   best:'dt'}
+];
+
+function b_l4Stores(){
+  const cell = (a, best) =>
+    `<td class="${best ? 'b-best' : ''}"><span data-pre="${a[0]}" data-to="${a[1]}" data-dec="${a[2]}" data-suf="${a[3]}">${a[0]}0${a[3]}</span>${best ? '<em>BEST</em>' : ''}</td>`;
+  const rows = B_STORE_ROWS.map(r =>
+    `<tr><th scope="row">${r.label}</th>${cell(r.cafe, r.best === 'cafe')}${cell(r.dt, r.best === 'dt')}</tr>`).join('');
+  showPanel(`
+    <div class="kick">LEVEL 4 · MAGRETTA'S BUSINESS MODEL TEST</div>
+    <h2>Does it make money on its own?</h2>
+    <div class="b-lcd">
+      <div class="b-lcd-top"><span>EVERGREEN CALC-27</span><span class="b-led" aria-hidden="true"></span></div>
+      <div class="b-scroll">
+        <table class="b-tbl">
+          <thead><tr><th></th><th scope="col">SEATED CAFE</th><th scope="col">DRIVE-THRU ONLY</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="b-lcd-note">* after sales lost by nearby cafes · one store of each type</div>
+    </div>
+    <div class="b-take"><span class="b-take-k">TAKEAWAY</span>About the same profit on $300K less capital.</div>
+    <div class="row"><button class="btn primary" id="b4next">NEXT: THE THREE PROGRAMS ▶</button></div>
+  `, 'b-wide');
+  b_countUp(panel);
+  $('#b4next').onclick = () => {
+    sfx('sel');
+    fx([{m:'conf', d:3, why:'You tested each store on its own.'}]);
+    b_l4Programs();
+  };
+}
+
+const B_PROGS = [
+  {id:'cafe', name:'STAY THE COURSE',              cap:'$1.20B', prof:'$223.4M', ret:18.6, note:''},
+  {id:'two',  name:'RUN TWO FORMATS',              cap:'$1.13B', prof:'$222.5M', ret:19.7, note:'About $72M less capital'},
+  {id:'fix',  name:'SLOW BUILDS AND FIX THE BASE', cap:'$1.20B', prof:'$227.8M', ret:19.0, note:''}
+];
+
+function b_l4Programs(){
+  const AX = 25; // axis 0-25%
+  const ticks = [0,5,10,15,20,25].map(v =>
+    `<span style="left:${v / AX * 100}%">${v}%</span>`).join('');
+  const bars = B_PROGS.map(p => `
+    <div class="b-bar-row">
+      <div class="b-bar-name">${p.name}</div>
+      <div class="b-bar-track">
+        <div class="b-grid" aria-hidden="true">${[5,10,15,20].map(v => `<i style="left:${v / AX * 100}%"></i>`).join('')}</div>
+        <div class="b-bar ${p.id}" data-w="${p.ret / AX * 100}" style="width:0%"></div>
+        <span class="b-bar-v">${p.ret.toFixed(1)}%</span>
+      </div>
+    </div>`).join('');
+  const table = B_PROGS.map(p => `
+    <tr><th scope="row">${p.name}${p.note ? `<small>${p.note}</small>` : ''}</th>
+      <td>${p.cap}</td><td>${p.prof}</td><td>${p.ret.toFixed(1)}%</td></tr>`).join('');
+  showPanel(`
+    <div class="kick">LEVEL 4 · THREE PROGRAMS, FY27 TO FY29</div>
+    <h2>Now scale it up to the whole build plan</h2>
+    <div class="b-chart" role="img" aria-label="Return on capital: Stay the Course 18.6%, Run Two Formats 19.7%, Slow Builds and Fix the Base 19.0%">
+      <div class="b-chart-h">RETURN ON CAPITAL AT MATURITY (BARS START AT 0%)</div>
+      ${bars}
+      <div class="b-axis">${ticks}</div>
+    </div>
+    <div class="b-scroll">
+      <table class="b-tbl b-prog">
+        <thead><tr><th></th><th scope="col">CAPITAL</th><th scope="col">PROFIT / YR AT MATURITY</th><th scope="col">RETURN</th></tr></thead>
+        <tbody>${table}</tbody>
+      </table>
+    </div>
+    <div class="row"><button class="btn primary" id="b4q">WHAT DOES IT MEAN? ▶</button></div>
+  `, 'b-wide');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    panel.querySelectorAll('.b-bar').forEach(b => { b.style.width = b.dataset.w + '%'; });
+  }));
+  $('#b4q').onclick = () => { sfx('sel'); b_l4Question(); };
+}
+
+function b_l4Question(){
+  choicePanel({
+    kick: 'LEVEL 4 · YOUR READ',
+    q: 'What do the numbers tell the board?',
+    lead: 'Stay 18.6% · Two Formats 19.7% · Fix the Base 19.0%',
+    opts: [
+      {k:'A', t:'Two Formats wins: least capital, best return.', id:'two'},
+      {k:'B', t:'Fix the Base wins: the most yearly profit.', id:'fix'},
+      {k:'C', t:'Stay the Course: about the same return, no new risk.', id:'cafe'},
+      {k:'D', t:"It's too close to call. Brand, rivals and risk decide.", id:'close'}
+    ],
+    onPick: o => {
+      S.rec.l4 = {you: `${o.k}) ${o.t}`, ok: o.id === 'close'};
+      const next = () => say([
+        {s:'cfo', t:"All three are within about one point. Numbers alone don't decide this. Brand, rivals and risk do."},
+        {s:'brand', t:'Then remember: whatever we build, the cafe experience is our brand.'},
+        {s:'cfo', t:'Before anyone gets attached, let us see how fragile that drive-thru edge is.'}
+      ], () => splash('LEVEL 5', 'STRESS TEST', level5));
+      if (o.id === 'close') {
+        sfx('good');
+        fx([{m:'conf', d:10, why:'You saw that the numbers are too close to decide alone.'}]);
+        lean('two', 1);
+        feedback(true, 'Right. Too close to call.',
+          'All three programs land within about one point of return. The numbers make it a close race, so brand, rivals and risk have to decide.', next);
+      } else if (o.id === 'two') {
+        sfx('ok');
+        fx([{m:'conf', d:2, why:'True, but the lead is only about one point.'}]);
+        lean('two', 1);
+        feedback(false, 'True, but only by about one point.',
+          'Two Formats uses about $72M less capital and returns 19.7%. That is roughly one point ahead. Not enough to decide on its own.', next);
+      } else if (o.id === 'fix') {
+        sfx('bad');
+        fx([{m:'conf', d:-2, why:'More profit, but on more capital and an unknown lift.'}]);
+        lean('fix', 2);
+        feedback(false, 'Not quite.',
+          'Fix the Base earns about $4M a year more ($227.8M vs $223.4M) on the same $1.20B. Its 19.0% return still trails Two Formats, and it depends on a renovation lift nobody has measured.', next);
+      } else {
+        sfx('bad');
+        fx([{m:'conf', d:-2, why:'Lowest return of the three, and it ignores rivals.'}]);
+        lean('cafe', 2);
+        feedback(false, 'Not quite.',
+          'Stay the Course has the lowest return of the three, 18.6%. And "no new risk" ignores rivals building cheap drive-thru stores every year.', next);
+      }
+    }
+  });
+}
+
+/* ---------------------------------------------------------------------
+   LEVEL 5: STRESS TEST
+   --------------------------------------------------------------------- */
+const B_SL = [
+  {id:'sales', label:'DRIVE-THRU STORE SALES',        min:1.2, max:2.2, step:0.01, v:1.8, fmt:v => '$' + v.toFixed(2) + 'M'},
+  {id:'op',    label:'STORE OPERATING COSTS',         min:45,  max:55,  step:0.5,  v:48,  fmt:v => v.toFixed(1) + '% of sales'},
+  {id:'can',   label:'SALES TAKEN FROM NEARBY CAFES', min:10,  max:35,  step:1,    v:20,  fmt:v => Math.round(v) + '%'},
+  {id:'build', label:'DRIVE-THRU BUILD COST',         min:1.0, max:1.7, step:0.01, v:1.2, fmt:v => '$' + v.toFixed(2) + 'M'}
+];
+const B_RENO = {min:2, max:5, step:0.1, v:3, two:19.7};
+const B_RENO_SWITCH = 2 + (B_RENO.two - 15) / 4; // 3.175
+
+/* The model, exactly as specified ($M, fractions) */
+function b_profit(sales, op, can){ return sales * (1 - 0.287 - op) - sales * can * 0.40; }
+function b_payback(build, sales, op, can){
+  const P = b_profit(sales, op, can), need = build + 0.05;
+  if (P <= 0) return Infinity;
+  let cum = 0;
+  for (let y = 1; y <= 80; y++) {
+    const p = y === 1 ? P * 0.85 : P * Math.pow(1.02, y - 2);
+    if (cum + p >= need) return (y - 1) + (need - cum) / p;
+    cum += p;
+  }
+  return Infinity;
+}
+const B_CAFE_PB = b_payback(1.5, 2.1, 0.54, 0.10); // about 5.53 years
+function b_pb(v){ return b_payback(v.build, v.sales, v.op / 100, v.can / 100); }
+function b_renoReturn(lift){ return 15 + (lift - 2) * 4; }
+
+/* Switch point for one slider, others held. Returns {x, cafeLeft} or null. */
+function b_switch(id, vals){
+  const d = B_SL.find(s => s.id === id);
+  const f = x => { const r = b_pb(Object.assign({}, vals, {[id]: x})) - B_CAFE_PB; return isFinite(r) ? r : 1e9; };
+  let lo = d.min, hi = d.max, flo = f(lo), fhi = f(hi);
+  if ((flo > 0) === (fhi > 0)) return null;
+  const cafeLeft = flo > 0;
+  for (let i = 0; i < 50; i++) {
+    const m = (lo + hi) / 2, fm = f(m);
+    if ((fm > 0) === (flo > 0)) { lo = m; flo = fm; } else { hi = m; }
+  }
+  return {x: (lo + hi) / 2, cafeLeft};
+}
+
+const B_COL = {cafe:'#8a5236', dt:'#4F7F6C', fix:'#D39A4E', two:'#4F7F6C'};
+let B5 = null;
+
+function level5(){
+  go('numbers', () => {
+    music('board');
+    S.slideMode = 'calc';
+    setLevelTag('LEVEL 5 · STRESS TEST');
+    say([
+      {s:'cfo', t:'Those per-store numbers rest on guesses. Sales, costs, lost cafe sales, build cost.'},
+      {s:'risk', t:'So let us break them. Drag the sliders and watch the sign.'},
+      {s:'cfo', t:'The markers show where the winner flips. Find them.'}
+    ], b_l5Panel);
+  });
+}
+
+function b_l5Panel(){
+  B5 = {vals:{}, reno:B_RENO.v, last:null, m1:false, m2:false, m3:false};
+  B_SL.forEach(s => { B5.vals[s.id] = s.v; });
+  const sliders = B_SL.map(s => `
+    <div class="b-sl">
+      <label for="bs_${s.id}"><span>${s.label}</span><b id="bv_${s.id}">${s.fmt(s.v)}</b></label>
+      <div class="b-sl-wrap">
+        <input type="range" id="bs_${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.v}">
+        <div class="b-mk" id="bk_${s.id}" aria-hidden="true"><span></span></div>
+      </div>
+    </div>`).join('');
+  const rp = (B_RENO_SWITCH - B_RENO.min) / (B_RENO.max - B_RENO.min);
+  showPanel(`
+    <div class="kick">LEVEL 5 · STRESS TEST</div>
+    <h2>Drag the sliders. Watch the sign.</h2>
+    <div class="b-st">
+      <div class="b-st-left">
+        ${sliders}
+        <div class="b-legend">
+          <span><i class="b-sw cafe"></i>CAFE WINS</span>
+          <span><i class="b-sw dt"></i>DRIVE-THRU WINS</span>
+          <span><i class="b-sw mk"></i>SWITCH POINT</span>
+        </div>
+      </div>
+      <div class="b-st-right">
+        <div id="bSign" class="b-sign dt" role="status" aria-live="polite">WINNER:<b id="bSignW">DRIVE-THRU</b></div>
+        <div class="b-read">
+          <div><span>DRIVE-THRU PAYBACK</span><b id="bPbD">--</b></div>
+          <div><span>CAFE PAYBACK (FIXED)</span><b>${B_CAFE_PB.toFixed(1)} YRS</b></div>
+          <div><span>DRIVE-THRU PROFIT / YR</span><b id="bPrD">--</b></div>
+          <div><span>CAFE PROFIT / YR</span><b>$${Math.round(b_profit(2.1, 0.54, 0.10) * 1000)}K</b></div>
+        </div>
+        <div class="b-miss">
+          <div class="kick">MISSIONS · +3 CONFIDENCE EACH</div>
+          <div class="b-m" id="bm1"><i>[ ]</i>Flip the sign to CAFE</div>
+          <div class="b-m" id="bm2"><i>[ ]</i>Flip it back to DRIVE-THRU</div>
+          <div class="b-m" id="bm3"><i>[ ]</i>Find where Fix the Base beats Two Formats</div>
+        </div>
+      </div>
+    </div>
+    <div class="b-reno">
+      <div class="kick">FIX THE BASE · RENOVATION LIFT</div>
+      <div class="b-sl">
+        <label for="bs_reno"><span>SALES LIFT FROM RENOVATING OLDER STORES</span><b id="bv_reno">3.0%</b></label>
+        <div class="b-sl-wrap">
+          <input type="range" id="bs_reno" min="${B_RENO.min}" max="${B_RENO.max}" step="${B_RENO.step}" value="${B_RENO.v}">
+          <div class="b-mk" style="left:calc(12px + ${rp} * (100% - 24px))" aria-hidden="true"><span>~3.2%</span></div>
+        </div>
+      </div>
+      <div class="b-reno-out">
+        <div><span>FIX THE BASE RETURN</span><b id="bRenoR">19.0%</b></div>
+        <div><span>RUN TWO FORMATS</span><b>19.7%</b></div>
+        <div id="bRenoChip" class="b-chip two">TWO FORMATS AHEAD</div>
+      </div>
+      <p class="b-small">Evergreen hasn't shared its real renovation lift.</p>
+    </div>
+    <p class="lead b-note">At the starting numbers, the cafe wins if drive-thru sales drop under about $1.47M (about $1.69M if costs are 50%), costs go over about 51%, cannibalization goes over about 27%, or build cost goes over about $1.5M.</p>
+    <div class="row">
+      <button class="btn" id="bReset">RESET SLIDERS</button>
+      <button class="btn primary" id="bGo">CONTINUE ▶</button>
+    </div>
+  `, 'b-wide');
+
+  B_SL.forEach(s => {
+    $('#bs_' + s.id).addEventListener('input', e => { B5.vals[s.id] = +e.target.value; b_l5Update(); });
+  });
+  $('#bs_reno').addEventListener('input', e => { B5.reno = +e.target.value; b_l5Update(); });
+  $('#bReset').onclick = () => {
+    sfx('sel');
+    B_SL.forEach(s => { B5.vals[s.id] = s.v; $('#bs_' + s.id).value = s.v; });
+    B5.reno = B_RENO.v; $('#bs_reno').value = B_RENO.v;
+    b_l5Update();
+  };
+  $('#bGo').onclick = () => { sfx('sel'); hidePanel(); b_l5Wrap(); };
+  b_l5Update(true);
+}
+
+function b_mission(id, flag, why){
+  if (B5[flag]) return;
+  B5[flag] = true;
+  const el = document.getElementById(id);
+  if (el) { el.classList.add('done'); el.querySelector('i').textContent = '[X]'; }
+  sfx('good');
+  fx([{m:'conf', d:3, why}]);
+}
+
+function b_l5Update(first){
+  if (!B5 || !document.getElementById('bSign')) return;
+  const v = B5.vals;
+  const pb = b_pb(v), pr = b_profit(v.sales, v.op / 100, v.can / 100);
+  const win = pb < B_CAFE_PB ? 'dt' : 'cafe';
+
+  B_SL.forEach(s => {
+    b_set('bv_' + s.id, s.fmt(v[s.id]));
+    const input = document.getElementById('bs_' + s.id), mk = document.getElementById('bk_' + s.id);
+    const sw = b_switch(s.id, v);
+    if (sw) {
+      const p = (sw.x - s.min) / (s.max - s.min), pc = (p * 100).toFixed(2);
+      const L = sw.cafeLeft ? B_COL.cafe : B_COL.dt, Rr = sw.cafeLeft ? B_COL.dt : B_COL.cafe;
+      input.style.setProperty('--trk', `linear-gradient(90deg, ${L} 0 ${pc}%, ${Rr} ${pc}% 100%)`);
+      mk.hidden = false;
+      mk.style.left = `calc(12px + ${p} * (100% - 24px))`;
+      mk.querySelector('span').textContent = 'SWITCH ≈ ' + (s.id === 'sales' || s.id === 'build' ? '$' + sw.x.toFixed(2) + 'M' : Math.round(sw.x) + '%');
+    } else {
+      input.style.setProperty('--trk', win === 'dt' ? B_COL.dt : B_COL.cafe);
+      mk.hidden = true;
+    }
+  });
+
+  b_set('bPbD', isFinite(pb) ? pb.toFixed(1) + ' YRS' : 'NEVER');
+  b_set('bPrD', (pr < 0 ? '-$' : '$') + Math.round(Math.abs(pr) * 1000) + 'K');
+
+  const sign = document.getElementById('bSign');
+  if (win !== B5.last) {
+    sign.className = 'b-sign ' + win;
+    b_set('bSignW', win === 'dt' ? 'DRIVE-THRU' : 'CAFE');
+    if (!first) {
+      void sign.offsetWidth;
+      sign.classList.add('flip');
+      sfx('flip');
+      if (win === 'cafe') b_mission('bm1', 'm1', 'You found where the cafe wins.');
+      if (win === 'dt' && B5.m1) b_mission('bm2', 'm2', 'You found the way back to drive-thru.');
+    }
+    B5.last = win;
+  }
+
+  const rr = b_renoReturn(B5.reno);
+  b_set('bv_reno', B5.reno.toFixed(1) + '%');
+  b_set('bRenoR', rr.toFixed(1) + '%');
+  const rin = document.getElementById('bs_reno');
+  const rpc = ((B_RENO_SWITCH - B_RENO.min) / (B_RENO.max - B_RENO.min) * 100).toFixed(2);
+  rin.style.setProperty('--trk', `linear-gradient(90deg, ${B_COL.two} 0 ${rpc}%, ${B_COL.fix} ${rpc}% 100%)`);
+  const chip = document.getElementById('bRenoChip');
+  const fixAhead = rr > B_RENO.two;
+  chip.className = 'b-chip ' + (fixAhead ? 'fix' : 'two');
+  chip.textContent = fixAhead ? 'FIX THE BASE AHEAD' : 'TWO FORMATS AHEAD';
+  if (fixAhead && !first) b_mission('bm3', 'm3', 'You found where Fix the Base pulls ahead.');
+}
+
+function b_l5Wrap(){
+  say([
+    {s:'cfo', t:'See it? Small moves in sales, costs or lost cafe sales flip the winner.'},
+    {s:'risk', t:"And the renovation lift that would make Fix the Base win is a number Evergreen hasn't shared."},
+    {s:'ops', t:'No spreadsheet can settle this. Only real stores will tell us.'},
+    {s:'chair', t:'The edge is real but narrow, so TEST before you bet.'},
+    {s:'chair', t:'Your call. What do you recommend to this board?'}
+  ], b_l5Call);
+}
+
+function b_capTo(target, why){ return {m:'cap', d:target - S.cap, why}; }
+
+function b_l5Call(){
+  choicePanel({
+    kick: 'LEVEL 5 · YOUR CALL',
+    q: 'What do you recommend?',
+    opts: [
+      {k:'A', t:'Pilot drive-thru-only stores first, with clear stop rules.', id:'pilot'},
+      {k:'B', t:'Go big now: make drive-thru-only a big share of new builds.', id:'big'},
+      {k:'C', t:'Stay the course: the edge is too narrow to bother.', id:'stay'},
+      {k:'D', t:'Slow builds and bet on renovations.', id:'reno'}
+    ],
+    onPick: o => {
+      S.call = o.id;
+      S.rec.l5 = {you: `${o.k}) ${o.t}`, ok: o.id === 'pilot'};
+      const next = () => splash('LEVEL 6', 'BUILD THE PILOT', level6);
+      if (o.id === 'pilot') {
+        sfx('good');
+        fx([{m:'conf', d:8, why:'A test fits a real but narrow edge.'},
+            {m:'risk', d:-5, why:'A small bet limits the downside.'}]);
+        lean('two', 3);
+        feedback(true, 'Test before you bet.',
+          'A pilot lets real stores answer the questions the sliders raised. If it works, Evergreen scales. If it fails, Evergreen stops and loses little.', next);
+      } else if (o.id === 'big') {
+        sfx('bad');
+        fx([{m:'risk', d:20, why:'Betting the program on a narrow edge.'},
+            {m:'conf', d:-8, why:'The board wanted proof first.'},
+            b_capTo(1.13e9, 'Two Formats program: $1.13B committed now.')]);
+        lean('two', 1);
+        feedback(false, 'Too big, too soon.',
+          'The drive-thru edge flips with small changes. Committing the full $1.13B program before a test bets the build plan on guesses.', next);
+      } else if (o.id === 'stay') {
+        sfx('ok');
+        fx([{m:'brand', d:3, why:'The cafe format stays untouched.'},
+            {m:'risk', d:-5, why:'No new format risk.'},
+            b_capTo(1.20e9, 'Stay the Course program: $1.20B.')]);
+        lean('cafe', 3);
+        feedback(false, 'Safe, but blind.',
+          'Staying the course protects the cafe brand. But Evergreen never learns whether a cheaper store works, while Rapid Roast keeps building.', next);
+      } else {
+        sfx('bad');
+        fx([{m:'risk', d:8, why:'Nobody knows the real renovation lift.'},
+            b_capTo(1.20e9, 'Slow Builds and Fix the Base: $1.20B.')]);
+        lean('fix', 3);
+        feedback(false, 'A bet on an unknown number.',
+          "Fix the Base wins only if renovations lift sales by more than about 3.2%. Evergreen hasn't shared that number.", next);
+      }
+    }
+  });
+}
+
+/* ---------------------------------------------------------------------
+   LEVEL 6: BUILD THE PILOT (Dyer, Kale and Singh: build, partner or buy?)
+   --------------------------------------------------------------------- */
+const B_PILOT = [
+  {id:'how', label:'HOW: BUILD, PARTNER OR BUY?', opts:[
+    {t:'Build it ourselves', ok:true, why:'We keep control of the brand and learn the format ourselves.'},
+    {t:'Partner now', why:'Shares control before we know what works.',
+      fx:[{m:'risk', d:6, why:'Partnering gives up control early.'}]},
+    {t:'Buy a chain', why:'Pays a purchase premium for a format we have not proven.',
+      fx:[{m:'risk', d:12, why:'A purchase premium before any proof.'}]}
+  ]},
+  {id:'size', label:'SIZE', opts:[
+    {t:'5 stores', cap:6e6, why:'Too few stores to learn anything reliable.',
+      fx:[{m:'conf', d:-3, why:'5 stores is too small to read results.'}]},
+    {t:'20 to 30 stores', cap:30e6, ok:true, why:'Enough stores to read results, small enough to stop.'},
+    {t:'300 stores', cap:375e6, why:"That's not a pilot. That's the whole bet.",
+      fx:[{m:'risk', d:15, why:'300 stores bets big before any proof.'}]}
+  ]},
+  {id:'where', label:'WHERE', opts:[
+    {t:'Dallas–Fort Worth + Nashville', ok:true, why:'Car-heavy suburbs, where drive-thru demand is strong.'},
+    {t:'Downtown Manhattan', why:'Few drivers. A drive-thru test there tells us little.',
+      fx:[{m:'conf', d:-4, why:'A drive-thru test where few people drive.'}]},
+    {t:'Everywhere at once', why:'Too spread out to manage or to read.',
+      fx:[{m:'risk', d:8, why:'A national test is hard to run and to read.'}]}
+  ]},
+  {id:'budget', label:'BUDGET', opts:[
+    {t:'$24M–$36M from existing new-store budgets', ok:true, why:'Uses money already planned for new stores.'},
+    {t:'New money on top of the plan', why:'Asks for new capital before there is proof.',
+      fx:[{m:'conf', d:-4, why:'New capital before proof worries the board.'}]},
+    {t:'Nothing until rivals slow down', why:'Rivals are not slowing down: Rapid Roast plans about 250 new shops next year.',
+      fx:[{m:'brand', d:-3, why:'Waiting while rivals take the suburbs.'}]}
+  ]},
+  {id:'timing', label:'TIMING', opts:[
+    {t:'First 10–15 open in FY27, the slow year', ok:true, why:'FY27 has only about 100 new stores, so there is room to test before 300+ a year.'},
+    {t:'Wait until FY29', why:'By then the 300+-a-year cafe plan is already locked in.',
+      fx:[{m:'conf', d:-3, why:'Waiting means the build plan is set before we learn.'}]},
+    {t:'All at once in FY28', why:'Lands the test inside the first 300+ year, the busiest build year.',
+      fx:[{m:'risk', d:5, why:'Testing in the busiest build year.'}]}
+  ]}
+];
+const B_STOPS = [
+  'Sales under $1.25M per store',
+  'Costs over 52% of sales',
+  'Over 25% of sales taken from nearby cafes',
+  'Nearby cafe sales trail by 2+ points'
+];
+const B_FIXED = [
+  {k:'SUCCESS TARGET', t:"About $1.75M yearly sales per store, and payback faster than the cafe's 5.5 years."},
+  {k:'OWNER', t:'North America store development and operations, reporting to the board every quarter.'},
+  {k:'DECISION DATE', t:'The board votes to scale or stop in mid-FY28. If the pilot passes, the format can grow to up to 30% of new suburban builds.'}
+];
+
+function level6(){
+  go('board', () => {
+    music('board');
+    S.slideMode = 'pilot';
+    setLevelTag('LEVEL 6 · BUILD THE PILOT');
+    const lines = [{s:'chair', t:'Whatever you recommend, show us what a pilot would look like.'}];
+    if (S.call && S.call !== 'pilot') lines.push({s:'cfo', t:'Even if we never run it, the board wants a pilot plan on file.'});
+    lines.push(
+      {s:'ops', t:'Dyer, Kale and Singh would ask first: do we build it, partner for it, or buy it?'},
+      {s:'risk', t:'And tell me exactly when we would stop.'}
+    );
+    say(lines, b_l6Panel);
+  });
+}
+
+function b_l6Panel(){
+  const pick = {}, stops = new Set();
+  const rows = B_PILOT.map(r => `
+    <fieldset class="b-prow">
+      <legend>${r.label}</legend>
+      <div class="b-popts">${r.opts.map((o, i) =>
+        `<button class="btn b-opt" data-r="${r.id}" data-i="${i}" aria-pressed="false">${b_esc(o.t)}</button>`).join('')}</div>
+    </fieldset>`).join('');
+  const stopH = `
+    <fieldset class="b-prow">
+      <legend>STOP RULES · PICK ALL THAT APPLY</legend>
+      <div class="b-popts">${B_STOPS.map((s, i) =>
+        `<button class="btn b-opt b-chk" data-s="${i}" aria-pressed="false"><i>[ ]</i>${b_esc(s)}</button>`).join('')}</div>
+    </fieldset>`;
+  const fixed = `<div class="b-fixed">${B_FIXED.map(f =>
+    `<div><b>${f.k}</b><span>${f.t}</span></div>`).join('')}</div>`;
+  showPanel(`
+    <div class="kick">LEVEL 6 · DYER, KALE AND SINGH: BUILD, PARTNER OR BUY?</div>
+    <h2>Build the pilot plan</h2>
+    ${rows}${stopH}
+    <div class="kick b-sub">ALREADY SET BY THE BOARD</div>
+    ${fixed}
+    <div class="row"><span id="bReady" class="muted">Pick one option in each row.</span>
+      <button class="btn primary" id="bPresent" disabled>PRESENT PLAN ▶</button></div>
+  `, 'b-wide');
+
+  const ready = () => {
+    const n = B_PILOT.filter(r => pick[r.id] !== undefined).length;
+    $('#bPresent').disabled = n < B_PILOT.length;
+    b_set('bReady', n < B_PILOT.length ? `${n} of ${B_PILOT.length} rows picked.` : `Ready. ${stops.size} of 4 stop rules picked.`);
+  };
+  panel.querySelectorAll('.b-opt[data-r]').forEach(b => b.onclick = () => {
+    sfx('sel');
+    const r = b.dataset.r;
+    pick[r] = +b.dataset.i;
+    panel.querySelectorAll(`.b-opt[data-r="${r}"]`).forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    ready();
+  });
+  panel.querySelectorAll('.b-chk').forEach(b => b.onclick = () => {
+    sfx('sel');
+    const i = +b.dataset.s;
+    if (stops.has(i)) stops.delete(i); else stops.add(i);
+    const on = stops.has(i);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.querySelector('i').textContent = on ? '[X]' : '[ ]';
+    ready();
+  });
+  $('#bPresent').onclick = () => b_l6Score(pick, stops);
+}
+
+function b_l6Score(pick, stops){
+  let okRows = 0;
+  const effects = [], res = [];
+  B_PILOT.forEach(r => {
+    const o = r.opts[pick[r.id]];
+    if (o.ok) okRows++;
+    res.push({label:r.label, t:o.t, ok:!!o.ok, why:o.why});
+    if (o.fx) effects.push(...o.fx);
+  });
+  if (okRows > 0) effects.push({m:'conf', d:okRows * 2, why:`${okRows} of 5 pilot choices match a sound test.`});
+  const n = stops.size;
+  if (n === 4) effects.push({m:'risk', d:-8, why:'Four clear rules for when to stop.'});
+  else if (n > 0) effects.push({m:'risk', d:-2 * n, why:`${n} of 4 stop rules in place.`});
+  else effects.push({m:'risk', d:10, why:'No rules for when to stop.'});
+  const size = B_PILOT[1].opts[pick.size];
+  if (S.call === 'pilot') effects.push({m:'cap', d:size.cap, why:`Pilot capital for ${size.t.toLowerCase()}.`});
+  fx(effects);
+  if (okRows >= 4) lean('two', 2); else if (okRows >= 2) lean('two', 1);
+  sfx(okRows >= 4 && n >= 3 ? 'good' : 'bad');
+
+  const summary = res.map(r => r.t).join(' · ') + ` · ${n} of 4 stop rules`;
+  S.rec.l6 = {you: summary, ok: okRows === 5 && n === 4};
+
+  const list = res.map(r => `
+    <div class="b-res ${r.ok ? 'y' : 'n'}">
+      <span class="b-res-m">${r.ok ? '✓' : '✗'}</span>
+      <div><b>${r.label}: ${b_esc(r.t)}</b><span>${r.why}</span></div>
+    </div>`).join('');
+  const stopLine = `
+    <div class="b-res ${n === 4 ? 'y' : 'n'}">
+      <span class="b-res-m">${n === 4 ? '✓' : '✗'}</span>
+      <div><b>STOP RULES: ${n} OF 4</b><span>${n === 4 ? 'All four are real warning signs. Clear rules make it safe to try.' : 'All four rules matter. Each one is a warning sign the pilot is not working.'}</span></div>
+    </div>`;
+  showPanel(`
+    <div class="kick">LEVEL 6 · THE BOARD REVIEWS YOUR PLAN</div>
+    <h2>${okRows} of 5 choices match a sound pilot</h2>
+    <div class="b-reslist">${list}${stopLine}</div>
+    <div class="row"><button class="btn primary" id="b6go">TO THE VOTE ▶</button></div>
+  `, 'b-wide');
+  $('#b6go').onclick = () => {
+    hidePanel();
+    say([
+      {s:'ops', t: okRows >= 4 ? 'That is a plan my teams can run.' : 'Parts of that plan worry me.'},
+      {s:'chair', t:'Thank you. We have what we need. Let us vote.'}
+    ], () => splash('FINAL', 'THE BOARD VOTE', finalVote));
+  };
+}
+
+/* ---------------------------------------------------------------------
+   FINAL: THE BOARD VOTE
+   --------------------------------------------------------------------- */
+const B_ORDER = ['ops', 'cfo', 'brand', 'risk', 'chair'];
+const B_REACT = {
+  ops:   {happy:'My teams can run this plan well. Yes.',
+          neutral:'Execution will be tight, but we can manage it. Yes.',
+          worried:'Too many moving parts. My teams cannot run this well. No.'},
+  cfo:   {happy:'The capital at risk makes sense for what we get. Yes.',
+          neutral:'The returns are close. I will support it, carefully. Yes.',
+          worried:'That is a lot of capital on a one-point edge. No.'},
+  brand: {happy:'The cafe experience is protected. Yes.',
+          neutral:'Watch the brand. Fast cannot mean cheap. Yes.',
+          worried:'This plan puts our brand at risk. No.'},
+  risk:  {happy:'The risks are clear and under control. Yes.',
+          neutral:'The risk is manageable if we watch nearby cafe sales. Yes.',
+          worried:'Too much risk, too little proof. No.'},
+  chair: {happy:'Clear problem, clear evidence, clear plan. Yes.',
+          neutral:'The case is reasonable. Yes, with questions.',
+          worried:'I am not convinced we understand the problem. No.'}
+};
+function b_react(id, m, e){
+  if (m !== 'worried' && e === 'two') {
+    if (id === 'cfo' && S.cap <= 50e6) return 'Learning for $24M to $36M instead of betting the build plan? Yes.';
+    if (id === 'risk') return 'Clear stop rules. If it fails, we stop. Yes.';
+    if (id === 'brand') return 'The cafe stays our default. The brand is safe. Yes.';
+  }
+  return B_REACT[id][m] || B_REACT[id].neutral;
+}
+
+const B_END = {
+  cafe: {n:1, name:'THE CAFE KINGDOM', sub:'STAY THE COURSE',
+    text:'Safe for the brand. But you never tested a cheaper store, and Rapid Roast and Seven Bean took the suburbs one drive-thru at a time.'},
+  two:  {n:2, name:'TWO FORMATS, TESTED FIRST', sub:"★ OUR TEAM'S PICK", best:true,
+    text:'Pilot approved. The cafe stays the default. Evergreen spends $24M to $36M to learn, with clear rules to stop. If the pilot passes in mid-FY28, drive-thru-only stores can grow to up to 30% of new suburban builds.'},
+  fix:  {n:3, name:'FIX THE BASE', sub:'SLOW BUILDS',
+    text:'You slowed new builds and put the savings into renovating older stores. Strong only if renovations lift sales by more than about 3.2%, a number nobody has.'}
+};
+
+function finalVote(){
+  go('board', () => {
+    music('board');
+    S.slideMode = 'vote';
+    S.votes = {};
+    setLevelTag('FINAL · THE BOARD VOTE');
+
+    const t = S.tally;
+    let plan = 'two';
+    if (t.cafe > t.two && t.cafe >= t.fix) plan = 'cafe';
+    else if (t.fix > t.two && t.fix > t.cafe) plan = 'fix';
+
+    const votes = {};
+    B_ORDER.forEach(id => { votes[id] = moodOf(id) !== 'worried'; });
+    const yes = B_ORDER.filter(id => votes[id]).length;
+    const failed = yes < 3;
+    const ending = failed ? 'cafe' : plan;
+    S.voteFailed = failed;
+
+    const lines = [
+      {s:'chair', t:`The board will now vote on your recommendation: ${PATHN[plan]}.`}
+    ];
+    B_ORDER.forEach(id => {
+      const m = moodOf(id);
+      lines.push({s:id, t:b_react(id, m, plan), on:() => { S.votes[id] = votes[id]; sfx(votes[id] ? 'vote' : 'no'); }});
+    });
+    if (!failed && S.call === 'big' && ending === 'two') {
+      lines.push({s:'risk', t:"We won't bet the whole program on it. But a tested pilot? That we approve."});
+    }
+    let ann;
+    if (failed) ann = `${yes} to ${5 - yes}. The vote fails. Without the board's support, we stay with seated cafes only.`;
+    else if (ending === 'two') ann = `The vote passes, ${yes} to ${5 - yes}. The pilot is approved. The cafe stays our default, and we test drive-thru-only stores with clear rules to stop.`;
+    else if (ending === 'cafe') ann = `The vote passes, ${yes} to ${5 - yes}. We stay the course: seated cafes only, each with a drive-thru lane.`;
+    else ann = `The vote passes, ${yes} to ${5 - yes}. We slow new builds to about 100 a year and put the savings into renovating older stores.`;
+    lines.push({s:'chair', t:ann});
+
+    say(lines, () => {
+      S.ending = ending;
+      S.rec.vote = {you: B_END[ending].name, ok: ending === 'two'};
+      go('ending', () => {
+        music('end');
+        setLevelTag('ENDING ' + B_END[ending].n + ' OF 3');
+        splash('ENDING ' + B_END[ending].n + ' OF 3', B_END[ending].name, () => { sfx('fanfare'); b_endPanel(); });
+      });
+    });
+  });
+}
+
+/* ---------------------------------------------------------------------
+   ENDINGS, TEAM THOUGHTS, REPLAY, CLOSE
+   --------------------------------------------------------------------- */
+function b_endPanel(){
+  const e = S.ending || 'two', E = B_END[e];
+  const stat = (k, v, sub) => `<div class="b-stat"><span>${k}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  showPanel(`
+    <div class="b-end ${E.best ? 'best' : ''}">
+      <div class="kick">ENDING ${E.n} OF 3 · ${E.sub}</div>
+      <h2 class="b-end-t">${E.name}</h2>
+      ${S.voteFailed ? '<p class="lead b-warn">The board voted down your plan, so Evergreen stayed with what it knows.</p>' : ''}
+      <p class="lead">${E.text}</p>
+      <div class="b-stats">
+        ${stat('BOARD CONFIDENCE', Math.round(S.conf), '/ 100')}
+        ${stat('CAPITAL USED', fmt$(S.cap), '')}
+        ${stat('BRAND STRENGTH', Math.round(S.brand), '/ 100')}
+        ${stat('RISK', Math.round(S.risk), '/ 100')}
+      </div>
+      ${compassHTML()}
+      <div class="row">
+        <button class="btn primary" id="bThought">WHAT OUR TEAM THOUGHT</button>
+        <button class="btn" id="bReplay">REPLAY OUR PATH</button>
+        <button class="btn" id="bLast">LAST QUESTION ▶</button>
+        <button class="btn" id="bAgain">PLAY AGAIN</button>
+      </div>
+      ${connectHTML(true)}
+    </div>
+  `, 'b-wide');
+  $('#bThought').onclick = () => { sfx('sel'); b_thought(); };
+  $('#bReplay').onclick = () => { sfx('sel'); b_replay(); };
+  $('#bLast').onclick = () => { sfx('sel'); b_close(); };
+  $('#bAgain').onclick = () => { sfx('sel'); hidePanel(); startGame(); };
+}
+
+const B_THOUGHT = [
+  {k:'THE PROBLEM', t:'The problem is the format, not the store count. About half our customers already use the drive-thru, yet every planned store is a seated cafe.'},
+  {k:'THE RIVALS', t:'Rivals build small, cheap drive-thru stores fast. Switching is easy, so the fastest stop on the way to work wins.'},
+  {k:'ONE STORE', t:'A drive-thru-only store earns about the same profit as a cafe ($275K vs $279K a year) on $300K less capital. It pays back faster: 4.6 years vs 5.5.'},
+  {k:'THE PROGRAM', t:'Across the whole build plan, all three options land within about one point of return. Small changes in sales, costs or lost cafe sales flip the winner.'},
+  {k:'OUR PICK', t:'So we did not bet the build plan on it. We picked a pilot: 20 to 30 drive-thru-only stores in Dallas–Fort Worth and Nashville, $24M to $36M from existing new-store budgets, with the first 10 to 15 open in FY27.'},
+  {k:'SAFEGUARDS', t:'Clear stop rules, one owner, and a board vote in mid-FY28. If the pilot passes, the format can grow to up to 30% of new suburban builds. If it fails, we stop and lose little. The cafe stays the default either way.'},
+  {k:'WHY NOT FIX THE BASE?', t:"It only wins if renovations lift sales by more than about 3.2%. Evergreen hasn't shared that number, so we could not build a plan on it."}
+];
+
+function b_thought(){
+  showPanel(`
+    <div class="kick">WHAT OUR TEAM THOUGHT</div>
+    <h2>Why we picked Two Formats, tested first</h2>
+    <div class="b-thought">${B_THOUGHT.map(p => `<div><b>${p.k}</b><p>${p.t}</p></div>`).join('')}</div>
+    <div class="row">
+      <button class="btn" id="bBack">◀ ENDING</button>
+      <button class="btn" id="bReplay2">REPLAY OUR PATH</button>
+      <button class="btn primary" id="bLast2">LAST QUESTION ▶</button>
+    </div>
+  `, 'b-wide');
+  $('#bBack').onclick = () => { sfx('sel'); b_endPanel(); };
+  $('#bReplay2').onclick = () => { sfx('sel'); b_replay(); };
+  $('#bLast2').onclick = () => { sfx('sel'); b_close(); };
+}
+
+const B_TEAM_PATH = [
+  {key:'l1', lvl:'LEVEL 1 · THE REAL PROBLEM', team:'B) Our store format may not fit how customers buy.'},
+  {key:'l2', lvl:'LEVEL 2 · EVIDENCE', team:'All 4 evidence cards, plus the renovation poster.'},
+  {key:'l3', lvl:'LEVEL 3 · REAL OPTIONS', team:'Kept Stay the Course, Run Two Formats, and Slow Builds and Fix the Base. Tossed all 4 traps.'},
+  {key:'l4', lvl:'LEVEL 4 · THE NUMBERS', team:'Too close to call. Brand, rivals and risk decide.'},
+  {key:'l5', lvl:'LEVEL 5 · YOUR CALL', team:'Pilot drive-thru-only stores first, with clear stop rules.'},
+  {key:'l6', lvl:'LEVEL 6 · THE PILOT', team:'Build it ourselves · 20 to 30 stores · Dallas–Fort Worth + Nashville · $24M–$36M from existing budgets · first 10–15 open in FY27 · all 4 stop rules.'},
+  {key:'vote', lvl:'THE VOTE', team:'TWO FORMATS, TESTED FIRST'}
+];
+
+function b_replay(){
+  showPanel(`
+    <div class="kick">REPLAY OUR PATH</div>
+    <h2>Your choices vs. our team's</h2>
+    <div class="b-rplist" id="bRp"></div>
+    <div class="row">
+      <button class="btn" id="bBack2">◀ ENDING</button>
+      <button class="btn" id="bThought2">WHAT OUR TEAM THOUGHT</button>
+      <button class="btn primary" id="bLast3">LAST QUESTION ▶</button>
+    </div>
+  `, 'b-wide');
+  $('#bBack2').onclick = () => { sfx('sel'); b_endPanel(); };
+  $('#bThought2').onclick = () => { sfx('sel'); b_thought(); };
+  $('#bLast3').onclick = () => { sfx('sel'); b_close(); };
+  const list = document.getElementById('bRp');
+  let matches = 0;
+  B_TEAM_PATH.forEach((row, i) => {
+    setTimeout(() => {
+      if (!list.isConnected) return;
+      const r = S.rec[row.key];
+      const you = r ? r.you : '—';
+      const state = r ? (r.ok ? 'y' : 'n') : 'x';
+      if (r && r.ok) matches++;
+      const el = document.createElement('div');
+      el.className = 'b-rp ' + state;
+      el.innerHTML = `
+        <div class="b-rp-l">${row.lvl}</div>
+        <div class="b-rp-c"><span>YOU</span>${b_esc(you)}</div>
+        <div class="b-rp-c team"><span>OUR TEAM</span>${b_esc(row.team)}</div>
+        <div class="b-rp-m">${state === 'y' ? '✓ MATCH' : state === 'n' ? '≠ DIFFERENT' : '—'}</div>`;
+      list.appendChild(el);
+      sfx(state === 'y' ? 'ok' : 'blip');
+      if (i === B_TEAM_PATH.length - 1) {
+        const tot = document.createElement('div');
+        tot.className = 'b-rp-total';
+        tot.textContent = `YOU MATCHED OUR TEAM ON ${matches} OF ${B_TEAM_PATH.length} STEPS`;
+        list.appendChild(tot);
+      }
+    }, 350 + i * 550);
+  });
+}
+
+const B_RISKS = [
+  {k:'BRAND', t:'The cafe stays the default and the pilot stays small, so a bad test cannot reshape what Evergreen means to customers.'},
+  {k:'LOST CAFE SALES', t:'Two stop rules watch this: over 25% of sales taken from nearby cafes, or nearby cafe sales trailing by 2+ points.'},
+  {k:'EXECUTION', t:'One owner runs it: North America store development and operations, reporting to the board every quarter.'}
+];
+
+function b_close(){
+  showPanel(`
+    <div class="kick">ONE LAST QUESTION</div>
+    <h2>Which risk worries you most: brand, lost cafe sales or execution?</h2>
+    <div class="b-risks">${B_RISKS.map((r, i) => `<button class="btn choice" data-k="${i}">${r.k}</button>`).join('')}</div>
+    <p class="lead b-ans" id="bAns" aria-live="polite">Pick one, then talk it over with your group.</p>
+    ${connectHTML(false)}
+    <div class="row">
+      <button class="btn" id="bBack3">◀ ENDING</button>
+      <button class="btn primary" id="bAgain2">PLAY AGAIN</button>
+    </div>
+  `, 'b-wide');
+  panel.querySelectorAll('.b-risks .btn').forEach(b => b.onclick = () => {
+    sfx('pick');
+    panel.querySelectorAll('.b-risks .btn').forEach(x => x.classList.toggle('on', x === b));
+    const r = B_RISKS[+b.dataset.k];
+    b_set('bAns', `${r.k}: ${r.t}`);
+  });
+  $('#bBack3').onclick = () => { sfx('sel'); b_endPanel(); };
+  $('#bAgain2').onclick = () => { sfx('sel'); hidePanel(); startGame(); };
+}
+
+
+// ===== connect.js =====
+// ================= CONNECT: LinkedIn QR card for the end screens =================
+const LINKEDIN_URL = 'https://www.linkedin.com/in/bryan-gutierrez1233';
+// QR matrix for LINKEDIN_URL (version 4, error correction M), generated offline with segno.
+const QR_ROWS = [
+  '111111100101110101110011001111111',
+  '100000100000111110100011001000001',
+  '101110100010110110111011001011101',
+  '101110100100011111101000101011101',
+  '101110100100011000111111101011101',
+  '100000101011101111010100101000001',
+  '111111101010101010101010101111111',
+  '000000000001100111100101000000000',
+  '100101101011011010000101110100000',
+  '101010000101111011000100111100011',
+  '000111110111011010111100101110111',
+  '101001001010010010100111101011010',
+  '110010110000101110111111011001010',
+  '111100000110001100101000011010111',
+  '101010101101100110010101111110110',
+  '111101010101111011101100001110010',
+  '000111110010001101001111101010010',
+  '011001010101010001000101000101010',
+  '110110110101110011000110001000111',
+  '100110011110110000000100101100010',
+  '010000110110011101011011010000000',
+  '000011010001001100010000101000011',
+  '111100101100010010010100001001001',
+  '010000010010100100111110100001000',
+  '101100110001111011101100111111010',
+  '000000001000101001011110100011001',
+  '111111100110110001100010101011110',
+  '100000101001110101111100100010000',
+  '101110100001010100111000111111010',
+  '101110101100000111110101101011010',
+  '101110100111100111011001110011101',
+  '100000100110011001111101100000000',
+  '111111101100010110010100101010010'
+];
+
+function qrSVG() {
+  const n = QR_ROWS.length, q = 4, s = n + q * 2;
+  let d = '';
+  QR_ROWS.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === '1') d += `M${x + q} ${y + q}h1v1h-1z`; });
+  return `<svg viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges" role="img" aria-label="QR code for Bryan's LinkedIn profile">` +
+    `<rect width="${s}" height="${s}" fill="#F4F3EF"/><path d="${d}" fill="#111716"/></svg>`;
+}
+function connectHTML(compact) {
+  return `<div class="connect${compact ? ' compact' : ''}">
+    <a class="qr" href="${LINKEDIN_URL}" target="_blank" rel="noopener">${qrSVG()}</a>
+    <div class="c-txt">
+      <div class="kick">LIKED THE GAME?</div>
+      <p class="lead">${compact ? 'Scan to connect with Bryan on LinkedIn.' : 'Scan to connect with Bryan on LinkedIn and share what you thought of the game.'}</p>
+      <a class="btn primary c-btn" href="${LINKEDIN_URL}" target="_blank" rel="noopener">CONNECT ON LINKEDIN &#9654;</a>
+      <div class="c-url">linkedin.com/in/bryan-gutierrez1233</div>
+    </div>
+  </div>`;
+}
+
+
+boot();
+
+</script>
+</body>
+</html>
