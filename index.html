@@ -435,14 +435,74 @@ body.nocrt #crt{display:none}
 /* keep the QR clean for phone cameras: no scanlines while it is on screen */
 #stage:has(.connect) #crt{display:none}
 
+
+/* ===== phones and touch ===== */
+html{touch-action:manipulation}
+html,body{overscroll-behavior:none}
+#app{height:100dvh}
+#stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ls{display:none}
+#device{position:absolute;inset:0;z-index:66;display:flex;align-items:center;justify-content:center;padding:20px max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));background:var(--dark);overflow:auto}
+.dv-in{width:min(720px,100%);display:grid;gap:18px}
+#device h2{margin:0;font-size:clamp(18px,3.4vw,30px);line-height:1.4;color:var(--cream);text-shadow:4px 4px 0 var(--ever)}
+.dv-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.btn.dv{display:grid;gap:12px;padding:20px 18px;min-height:150px;align-content:start}
+.btn.dv b{font-size:15px;font-weight:normal;color:var(--amber)}
+.btn.dv span{font-family:var(--body);font-size:23px;line-height:1.1}
+.btn.dv.suggest{border-color:var(--amber);box-shadow:4px 4px 0 #000,0 0 0 3px var(--amber)}
+.dv-tip{margin:0;font-family:var(--body);font-size:21px;color:#9fb3aa}
+@media (max-width:560px){.dv-opts{grid-template-columns:1fr}.btn.dv{min-height:0}}
+
+#pad{position:absolute;left:0;right:0;bottom:0;z-index:9;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;
+  padding:12px max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.dpad{display:grid;grid-template-columns:repeat(3,60px);grid-template-rows:repeat(3,60px);pointer-events:auto}
+.dpad button{background:rgba(30,58,49,.88);color:var(--cream);border:3px solid var(--cream);font-size:20px;touch-action:none;padding:0;box-shadow:3px 3px 0 #000}
+.dpad button.on{background:var(--amber);color:var(--ink)}
+.dpad [data-k=up]{grid-area:1/2}.dpad [data-k=left]{grid-area:2/1}.dpad [data-k=right]{grid-area:2/3}.dpad [data-k=down]{grid-area:3/2}
+#padA{pointer-events:auto;width:104px;height:104px;margin-bottom:18px;background:var(--amber);color:var(--ink);border:4px solid var(--cream);box-shadow:4px 4px 0 #000;font-size:11px;touch-action:manipulation}
+#padA:active,.dpad button:active{transform:translate(2px,2px)}
+
+body.phone #hud{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px;padding-top:max(5px,env(safe-area-inset-top,0px));padding-bottom:5px}
+body.phone .ctrls{grid-column:1/-1;justify-content:stretch;flex-wrap:nowrap}
+body.phone .ib{flex:1;font-size:8px;min-height:36px;padding:6px 4px}
+body.phone .meter .lbl{font-size:7px;letter-spacing:0;flex-direction:column;gap:3px}
+body.phone .meter .lbl .v{font-size:9px}
+body.phone .lf{display:none} body.phone .ls{display:inline}
+body.phone .capv{font-size:9px;margin-top:3px}
+body.phone .bar{height:8px;margin-top:4px}
+body.phone #lvl{font-size:7px;top:6px;padding:4px 6px}
+body.phone #dTxt{font-size:23px}
+body.phone #toasts{top:6px;width:min(300px,86%)}
+body.phone .toast span{font-size:17px}
+body.phone #rushBtns{grid-template-columns:repeat(2,minmax(0,1fr));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+body.phone .drink{font-size:10px;padding:10px 4px;min-height:84px}
+body.phone .drink img{width:46px}
+body.phone #retBtn{bottom:136px;right:max(14px,env(safe-area-inset-right,0px));font-size:10px}
+body.phone #dialog{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+@media (orientation:portrait){
+  body.phone #stage{align-items:flex-start}
+  body.phone #prompt{bottom:calc(206px + env(safe-area-inset-bottom,0px));font-size:9px}
+  body.phone #retBtn{bottom:calc(258px + env(safe-area-inset-bottom,0px))}
+  body.phone #rushTop{top:auto;bottom:calc(206px + env(safe-area-inset-bottom,0px))}
+}
+@media (orientation:landscape){
+  body.phone #hud{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+  body.phone .ctrls{grid-column:auto}
+  body.phone .ib{flex:none}
+  .dpad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px)}
+  #padA{width:84px;height:84px;margin-bottom:8px}
+  body.phone #prompt{bottom:8px;max-width:46%}
+  body.phone #retBtn{bottom:110px}
+}
+@media (hover:none){.btn:hover{background:var(--ever)}.btn.primary:hover{background:var(--amber)}}
 </style>
 </head>
 <body>
 <div id="app">
   <header id="hud">
-    <div class="meter" id="mConf"><div class="lbl"><span>BOARD CONFIDENCE</span><span class="v">50</span></div><div class="bar"><i></i></div></div>
-    <div class="meter" id="mCap"><div class="lbl"><span>CAPITAL USED</span></div><div class="capv v">$0</div></div>
-    <div class="meter" id="mBrand"><div class="lbl"><span>BRAND STRENGTH</span><span class="v">60</span></div><div class="bar"><i></i></div></div>
+    <div class="meter" id="mConf"><div class="lbl"><span><span class="lf">BOARD CONFIDENCE</span><span class="ls">CONFIDENCE</span></span><span class="v">50</span></div><div class="bar"><i></i></div></div>
+    <div class="meter" id="mCap"><div class="lbl"><span><span class="lf">CAPITAL USED</span><span class="ls">CAPITAL</span></span></div><div class="capv v">$0</div></div>
+    <div class="meter" id="mBrand"><div class="lbl"><span><span class="lf">BRAND STRENGTH</span><span class="ls">BRAND</span></span><span class="v">60</span></div><div class="bar"><i></i></div></div>
     <div class="meter" id="mRisk"><div class="lbl"><span>RISK</span><span class="v">30</span></div><div class="bar"><i></i></div></div>
     <div class="ctrls">
       <button class="ib" id="bSkip" disabled title="Skip dialogue (Tab to focus)">SKIP &#9654;&#9654;</button>
@@ -467,9 +527,24 @@ body.nocrt #crt{display:none}
         <h1>THE<br><span>DRIVE-THRU</span><br>DECISION</h1>
         <p class="t-sub">You are the new Head of Store Strategy. The board wants one answer: keep building only seated cafes, or put some money into cheaper drive-thru-only stores?</p>
         <button class="btn primary big" id="bStart">&#9654; PRESS START</button>
-        <div class="t-help">MOVE: ARROWS / WASD &middot; ACT: SPACE / ENTER<br>OR USE MOUSE / TOUCH &middot; ABOUT 10 MINUTES</div>
+        <div class="t-help" id="tHelp">MOVE: ARROWS / WASD &middot; ACT: SPACE / ENTER<br>OR USE MOUSE / TOUCH &middot; ABOUT 10 MINUTES</div>
         <div class="t-fine">Evergreen Coffee Co., Rapid Roast and Seven Bean are fictional companies. Made for an MBA strategy class.</div>
       </div>
+    </div>
+    <div id="device" hidden>
+      <div class="dv-in">
+        <div class="t-kick">THE DRIVE-THRU DECISION</div>
+        <h2>How are you playing?</h2>
+        <div class="dv-opts">
+          <button class="btn dv" id="dvPhone"><b>PHONE OR TABLET</b><span>Tap to talk and move, with an on-screen pad in the cafe.</span></button>
+          <button class="btn dv" id="dvPc"><b>COMPUTER</b><span>Keyboard (arrows, WASD, Space) or mouse.</span></button>
+        </div>
+        <p class="dv-tip">On a phone: turn off silent mode to hear the music. You can switch controls any time from PAUSE.</p>
+      </div>
+    </div>
+    <div id="pad" hidden>
+      <div class="dpad"><button data-k="up" aria-label="Move up">&#9650;</button><button data-k="left" aria-label="Move left">&#9664;</button><button data-k="right" aria-label="Move right">&#9654;</button><button data-k="down" aria-label="Move down">&#9660;</button></div>
+      <button id="padA">INSPECT</button>
     </div>
     <div id="pauseO" hidden></div>
     <div id="toasts" aria-live="polite"></div>
@@ -484,8 +559,14 @@ body.nocrt #crt{display:none}
 const W = 320, H = 180;
 const PAL = { ever:'#1E3A31', dark:'#111716', cream:'#F4F3EF', amber:'#D39A4E', sage:'#4F7F6C', brown:'#4A2F23' };
 const cv = document.getElementById('cv');
-const cx = cv.getContext('2d');
+const dctx = cv.getContext('2d');
+// Scenes draw into a 320x180 buffer; the visible canvas shows all of it, or a zoomed window on phones.
+const buf = document.createElement('canvas'); buf.width = W; buf.height = H;
+const cx = buf.getContext('2d');
 cx.imageSmoothingEnabled = false;
+let VIEW = { x:0, y:0, w:W, h:H };
+let phoneMode = false;
+let portraitNow = false;
 const $ = s => document.querySelector(s);
 const R = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -715,7 +796,7 @@ function feedback(ok, title, body, next, extra) {
 // ---------- splash / scenes ----------
 function splash(label, title, cb) {
   const el = $('#splash');
-  el.innerHTML = `<div class="sp-l">${label}</div><div class="sp-t">${title}</div>${compassHTML()}<div class="sp-go">PRESS SPACE OR TAP</div>`;
+  el.innerHTML = `<div class="sp-l">${label}</div><div class="sp-t">${title}</div>${compassHTML()}<div class="sp-go">${phoneMode ? 'TAP TO CONTINUE' : 'PRESS SPACE OR TAP'}</div>`;
   el.hidden = false;
   sfx('level');
   let done = false;
@@ -751,10 +832,13 @@ function setPaused(p) {
   const o = $('#pauseO');
   if (p) {
     o.innerHTML = `<h2>PAUSED</h2><p>Every choice moves the four meters up top and pulls you toward one of three endings.</p>${compassHTML()}` +
-      `<p class="muted" style="font-size:20px">Keys: arrows/WASD move &middot; Space/Enter act &middot; P pause &middot; M sound</p>` +
-      `<button class="btn primary" id="bResume">▶ RESUME</button>`;
+      (phoneMode ? `<p class="muted" style="font-size:20px">Tap to talk &middot; tap a spot or use the pad to move &middot; INSPECT to look closer</p>`
+                 : `<p class="muted" style="font-size:20px">Keys: arrows/WASD move &middot; Space/Enter act &middot; P pause &middot; M sound</p>`) +
+      `<div class="row" style="justify-content:center"><button class="btn" id="bSwitch">${phoneMode ? 'USE COMPUTER CONTROLS' : 'USE PHONE CONTROLS'}</button>` +
+      `<button class="btn primary" id="bResume">▶ RESUME</button></div>`;
     o.hidden = false;
     $('#bResume').onclick = () => setPaused(false);
+    $('#bSwitch').onclick = () => { setPhone(!phoneMode); setPaused(false); };
     $('#bResume').focus();
   } else o.hidden = true;
   $('#bPause').textContent = p ? 'RESUME' : 'PAUSE';
@@ -783,6 +867,27 @@ function startGame() {
   updSkip();
   intro();
 }
+function setPhone(p) {
+  phoneMode = !!p;
+  store.set('phone', phoneMode);
+  document.body.classList.toggle('phone', phoneMode);
+  $('#tHelp').innerHTML = phoneMode
+    ? 'TAP TO TALK &middot; TAP A SPOT OR USE THE PAD TO MOVE<br>ABOUT 10 MINUTES &middot; FOR SOUND, TURN OFF SILENT MODE'
+    : 'MOVE: ARROWS / WASD &middot; ACT: SPACE / ENTER<br>OR USE MOUSE / TOUCH &middot; ABOUT 10 MINUTES';
+  fit();
+}
+function showDevice() {
+  const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const dv = $('#device');
+  dv.hidden = false;
+  $('#title').hidden = true;
+  const pick = p => { audioInit(); setPhone(p); dv.hidden = true; showTitle(); };
+  $('#dvPhone').onclick = () => pick(true);
+  $('#dvPc').onclick = () => pick(false);
+  const sug = coarse ? $('#dvPhone') : $('#dvPc');
+  sug.classList.add('suggest');
+  sug.focus({ preventScroll:true });
+}
 function showTitle() {
   S = freshState(); renderHUD();
   D = null; dlg.hidden = true; hidePanel(); setLevelTag('');
@@ -804,6 +909,7 @@ document.addEventListener('keydown', e => {
   if (kl === 'm' && !inRange) { setMute(!muted); return; }
   if (kl === 'p' || k === 'Escape') { e.preventDefault(); setPaused(!paused); return; }
   if (paused) return;
+  if (!$('#device').hidden) return;
   if (!$('#title').hidden) {
     if (k === ' ' || k === 'Enter') { e.preventDefault(); startGame(); }
     return;
@@ -839,12 +945,12 @@ window.addEventListener('blur', () => { keys.up = keys.down = keys.left = keys.r
 $('#stage').addEventListener('pointerdown', e => {
   audioInit();
   if (paused) return;
-  if (e.target.closest('#panelWrap, #title, #pauseO, button, input, #rushUI, #slide')) return;
+  if (e.target.closest('#panelWrap, #title, #device, #pauseO, #pad, button, input, #rushUI, #slide')) return;
   if (splashFin) { splashFin(); return; }
   if (D) { advance(); return; }
   if (S.scene === 'cafe' && !panelOpen()) {
     const r = cv.getBoundingClientRect();
-    const wx = (e.clientX - r.left) / r.width * W, wy = (e.clientY - r.top) / r.height * H;
+    const wx = VIEW.x + (e.clientX - r.left) / r.width * VIEW.w, wy = VIEW.y + (e.clientY - r.top) / r.height * VIEW.h;
     if (wx >= 0 && wy >= 0 && wx < W && wy < H) cafeClick(wx, wy);
   }
 });
@@ -858,11 +964,48 @@ $('#bCrt').onclick = () => setCrt(!crtOn);
 // ---------- canvas fit + loop ----------
 function fit() {
   const st = $('#stage').getBoundingClientRect();
-  let s = Math.min(st.width / W, st.height / H);
-  if (s >= 2) s = Math.floor(s * 4) / 4;
-  cv.style.width = Math.floor(W * s) + 'px';
-  cv.style.height = Math.floor(H * s) + 'px';
+  if (!st.width || !st.height) return;
+  portraitNow = st.height > st.width * 0.9;
+  const w = cv.width, h = cv.height;
+  let s = Math.min(st.width / w, st.height / h);
+  if (s >= 2 && !phoneMode) s = Math.floor(s * 4) / 4;
+  cv.style.width = Math.floor(w * s) + 'px';
+  cv.style.height = Math.floor(h * s) + 'px';
 }
+// On a phone held upright, the cafe gets a zoomed camera that follows the player.
+function viewFor() {
+  if (phoneMode && portraitNow && S.scene === 'cafe' && typeof CAFE !== 'undefined') {
+    const w = 168, tx = clamp(CAFE.px - w / 2, 0, W - w);
+    const x = VIEW.w === w ? VIEW.x + (tx - VIEW.x) * 0.15 : tx;
+    return { x, y:0, w, h:H };
+  }
+  if (phoneMode && portraitNow && S.scene === 'rush') return { x:96, y:24, w:224, h:136 };
+  return { x:0, y:0, w:W, h:H };
+}
+function present() {
+  const v = viewFor();
+  if (v.w !== cv.width || v.h !== cv.height) { cv.width = v.w; cv.height = v.h; fit(); }
+  VIEW = v;
+  dctx.imageSmoothingEnabled = false;
+  dctx.drawImage(buf, Math.round(v.x), v.y, v.w, v.h, 0, 0, v.w, v.h);
+  const pad = $('#pad');
+  const show = phoneMode && S.scene === 'cafe' && !D && !panelOpen() && !splashFin && !paused && $('#title').hidden;
+  if (pad.hidden === show) { pad.hidden = !show; if (!show) keys.up = keys.down = keys.left = keys.right = false; }
+}
+// on-screen D-pad and INSPECT button
+document.querySelectorAll('#pad [data-k]').forEach(b => {
+  const k = b.dataset.k;
+  const on = e => { e.preventDefault(); audioInit(); keys[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) {} };
+  const off = () => { keys[k] = false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on);
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointercancel', off);
+  b.addEventListener('lostpointercapture', off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+$('#padA').addEventListener('click', () => { if (!D && !panelOpen()) cafeInteract(); });
+// iPhone: audio may only start inside a tap, so try on every tap and click
+['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => audioInit(), { passive:true }));
 window.addEventListener('resize', fit);
 if (window.ResizeObserver) new ResizeObserver(fit).observe($('#stage'));
 
@@ -876,7 +1019,7 @@ function frame(now) {
     if (S.scene === 'cafe') cafeUpdate(dt);
     else if (S.scene === 'rush') rushUpdate(dt);
   }
-  try { drawScene(S.scene, T); } catch (err) { if (!frame.warned) { console.error(err); frame.warned = true; } }
+  try { drawScene(S.scene, T); present(); } catch (err) { if (!frame.warned) { console.error(err); frame.warned = true; } }
   requestAnimationFrame(frame);
 }
 
@@ -884,9 +1027,10 @@ function boot() {
   initArt();
   setMute(muted);
   setCrt(crtOn);
+  setPhone(store.get('phone', false));
   renderHUD();
   fit();
-  showTitle();
+  showDevice();
   requestAnimationFrame(frame);
 }
 
@@ -1998,7 +2142,7 @@ function level2(){
       {s:'nar',t:'You pull into a suburban Evergreen cafe. The drive-thru line wraps around the building.'},
       {s:'jo',t:"Hey! You're from headquarters? Look around. The line out there never stops."},
       {s:'nar',t:'Find the glowing ! spots. Collect at least 3 of the 4 evidence cards, then head back to your car.'},
-      {s:'nar',t:'Move with the arrow keys or WASD, or tap where you want to go. Press Space or tap a spot to inspect it.'}
+      {s:'nar',t: phoneMode ? 'Tap where you want to go, or use the pad. Tap a glowing spot, or press INSPECT when you are next to it.' : 'Move with the arrow keys or WASD, or tap where you want to go. Press Space or tap a spot to inspect it.'}
     ]);
   });
 }
@@ -2085,7 +2229,9 @@ function cafeUpdate(dt){
   CAFE.near=nearestHot();
   if(pr){
     pr.hidden=false;
-    pr.textContent = CAFE.near ? `SPACE / TAP: INSPECT ${CAFE.near.name}` : 'MOVE: ARROWS/WASD OR TAP · INSPECT: SPACE';
+    pr.textContent = phoneMode
+      ? (CAFE.near ? `TAP INSPECT: ${CAFE.near.name}` : 'TAP A SPOT OR USE THE PAD')
+      : (CAFE.near ? `SPACE / TAP: INSPECT ${CAFE.near.name}` : 'MOVE: ARROWS/WASD OR TAP · INSPECT: SPACE');
   }
 }
 function arrive(){
@@ -2207,7 +2353,7 @@ const RUSH={active:false,time:45,elapsed:0,cars:[],shake:0,spawn:0,served:0,lost
 function startRush(){
   say([
     {s:'jo',t:"You're just in time for the morning rush. Grab a headset!"},
-    {s:'jo',t:"Match each car's order and hand it out the window. Tap a drink, or press 1 to 4."},
+    {s:'jo',t:"Match each car's order and hand it out the window. Tap a drink" + (phoneMode ? '.' : ', or press 1 to 4.')},
     {s:'jo',t:'You have 45 seconds. The line never stops.'}
   ], ()=>go('rush',()=>{
     music('rush');
